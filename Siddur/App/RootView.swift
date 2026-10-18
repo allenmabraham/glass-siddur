@@ -44,6 +44,9 @@ struct RootView: View {
             }
         }
         .modifier(TabBarBehavior())
+        #if DEBUG && os(iOS)
+        .modifier(GeometryProbeModifier())
+        #endif
         #if DEBUG
         .task {
             let driver = SnapshotDriver.shared

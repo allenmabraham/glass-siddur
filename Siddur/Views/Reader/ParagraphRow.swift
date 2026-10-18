@@ -12,7 +12,9 @@ struct ParagraphRow: View {
     var rowID: String = ""
     @Binding var selection: String?
     @Environment(ReadingSettings.self) private var settings
+    @Environment(DeviceContext.self) private var device
     @Environment(\.readerWidth) private var availableWidth
+    @Environment(\.readerSpread) private var spread
 
     init(paragraph: PrayerParagraph, nusach: Nusach, rowID: String = "", selection: Binding<String?> = .constant(nil)) {
         self.paragraph = paragraph
@@ -23,7 +25,7 @@ struct ParagraphRow: View {
 
     private var mode: LanguageMode {
         // A nusach without an English version always reads as Hebrew.
-        nusach.hasEnglish ? settings.languageMode : .hebrew
+        nusach.hasEnglish ? settings.languageMode(open: device.isOpen) : .hebrew
     }
 
     private var isSelected: Bool { !rowID.isEmpty && selection == rowID }
@@ -77,18 +79,31 @@ struct ParagraphRow: View {
                 }
             }
         case .bilingual:
-            switch settings.resolvedLayout(forWidth: availableWidth) {
-            case .sideBySide, .automatic:
-                HStack(alignment: .top, spacing: 18) {
-                    englishColumn.frame(maxWidth: .infinity, alignment: .topLeading)
-                    hebrewColumn.frame(maxWidth: .infinity, alignment: .topTrailing)
+            if let spread {
+                // An open Duo: English on the left page, Hebrew on the right, the crease between.
+                HStack(alignment: .top, spacing: spread.gutter) {
+                    englishColumn.frame(width: spread.left, alignment: .topLeading)
+                    hebrewColumn.frame(width: spread.right, alignment: .topTrailing)
                 }
                 .environment(\.layoutDirection, .leftToRight)
-            case .stacked:
-                VStack(alignment: .trailing, spacing: 8) {
-                    hebrewColumn.frame(maxWidth: .infinity, alignment: .trailing)
-                    englishColumn.frame(maxWidth: .infinity, alignment: .leading)
-                }
+            } else {
+                bilingualColumns
+            }
+        }
+    }
+
+    @ViewBuilder private var bilingualColumns: some View {
+        switch settings.resolvedLayout(forWidth: availableWidth) {
+        case .sideBySide, .automatic:
+            HStack(alignment: .top, spacing: 18) {
+                englishColumn.frame(maxWidth: .infinity, alignment: .topLeading)
+                hebrewColumn.frame(maxWidth: .infinity, alignment: .topTrailing)
+            }
+            .environment(\.layoutDirection, .leftToRight)
+        case .stacked:
+            VStack(alignment: .trailing, spacing: 8) {
+                hebrewColumn.frame(maxWidth: .infinity, alignment: .trailing)
+                englishColumn.frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }

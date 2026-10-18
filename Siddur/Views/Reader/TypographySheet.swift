@@ -3,6 +3,7 @@ import SwiftUI
 /// Text size, fonts, spacing, layout and nikud controls with a live preview.
 struct TypographySheet: View {
     @Environment(ReadingSettings.self) private var settings
+    @Environment(DeviceContext.self) private var device
     @Environment(\.dismiss) private var dismiss
 
     private let previewHebrew = "<b>מוֹדֶה אֲנִי</b> לְפָנֶֽיךָ מֶֽלֶךְ חַי וְקַיָּם, שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי בְּחֶמְלָה, רַבָּה אֱמוּנָתֶֽךָ."
@@ -26,12 +27,14 @@ struct TypographySheet: View {
             .navigationTitle("Text")
             .inlineTitle()
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Reset") { withAnimation { settings.resetTypography() } }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .buttonStyle(.glassProminent).tint(.brand)
+                HorizontalBarOnly {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Reset") { withAnimation { settings.resetTypography() } }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }
+                            .buttonStyle(.glassProminent).tint(.brand)
+                    }
                 }
             }
         }
@@ -122,8 +125,8 @@ struct TypographySheet: View {
         @Bindable var settings = settings
         return SurfaceCard(padding: 16) {
             VStack(spacing: 14) {
-                LanguageModePicker(mode: $settings.languageMode)
-                if settings.languageMode == .bilingual {
+                LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
+                if settings.languageMode(open: device.isOpen) == .bilingual {
                     Picker("Layout", selection: $settings.bilingualLayout) {
                         ForEach(BilingualLayout.allCases) { Text($0.label).tag($0) }
                     }

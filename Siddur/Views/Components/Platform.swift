@@ -37,6 +37,48 @@ extension View {
     }
 }
 
+extension View {
+    /// On a display with a vertical bar (iPhone Duo's cover screen) keep the reader's own
+    /// controls in the bar rather than the tab bar, which the reader hides anyway.
+    func prefersToolbarItemsInVerticalBar() -> some View {
+        modifier(VerticalBarCompression())
+    }
+}
+
+private struct VerticalBarCompression: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if os(iOS) && canImport(SwiftUICore, _version: 8.0.85)
+        if #available(iOS 27.1, *) {
+            content.toolbarVerticalCompressionBehavior(.prefersToolbarItems)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+/// Keeps a text-only item (Done, Reset) in the horizontal bar: the vertical bar shows icons.
+struct HorizontalBarOnly<C: ToolbarContent>: ToolbarContent {
+    let content: C
+    init(@ToolbarContentBuilder content: () -> C) { self.content = content() }
+
+    @ToolbarContentBuilder
+    var body: some ToolbarContent {
+        #if os(iOS) && canImport(SwiftUICore, _version: 8.0.85)
+        if #available(iOS 27.1, *) {
+            content.axisBehavior(.horizontalOnly)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
 extension ToolbarItemPlacement {
     /// Bottom floating bar on iPhone; primary action area elsewhere.
     static var readerBar: ToolbarItemPlacement {

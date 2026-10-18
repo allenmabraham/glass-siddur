@@ -6,12 +6,44 @@ A native iOS 26 siddur with Liquid Glass UI. Hebrew on the right, English on the
 
 - **Four nusachim**: Ashkenaz, Sefard, Ari (Chabad, Hebrew only, weekday), Edot HaMizrach.
 - **Synced translation**: each paragraph is one row, Hebrew right / English left, aligned at the top. Tap a paragraph to highlight it with its translation. In Hebrew-only mode a tap reveals the English beneath that paragraph (and vice versa). When type gets large on a phone the pair stacks automatically (Hebrew above English); this is the "Auto" layout, and side-by-side or stacked can be forced.
-- **Language switch on the front screen**: עברית · Both · English. Also in the reader's bottom bar.
+- **Hebrew by default, as on paper**: a single screen (any iPhone, or iPhone Duo closed) shows the Hebrew alone. Open an iPhone Duo and the translation appears beside it, the two pages having room for both. Each surface keeps its own choice, and Settings can switch the separate open-display choice off.
+- **Language switch on the front screen**: עברית · Both · English, editing the choice for the screen in view. Also in the reader's bottom bar (or vertical bar on Duo).
 - **Typography**: pinch to zoom or use the slider; Hebrew faces Frank Ruhl (default), David, Noto Serif, SF Hebrew, Arial Hebrew, Times; English faces New York (default), San Francisco, Charter, Georgia, Palatino, Iowan, Baskerville, Hoefler, Avenir, Times. Line spacing, side-by-side or stacked bilingual layout, vowels and cantillation toggles, light/sepia/dark.
 - **Traditional page**: bold opening words, small gray rubrics for instructions, Hebrew headings between hairlines with spaced small-cap English beneath, as in a printed Orthodox siddur.
 - **Today**: Hebrew date, Shabbat / Rosh Chodesh awareness, and the service for the current time (optional location for real sunrise and sunset).
 - **Fully offline from install**: every prayer of every nusach (844 prayers, about 10 MB of JSON) ships inside the app. No download, no connection needed, ever. Sefaria is only contacted if a ref is somehow missing from the bundle.
 - Bookmarks, continue reading, search by English or Hebrew title.
+
+## iPhone Duo
+
+The app is built for Apple's foldable. What it does on each surface:
+
+- **Cover display (closed)**: iOS 27.1 puts the status cluster, the tab bar and the toolbar items in a vertical glass bar on the trailing edge; the app takes the full width beside it. Text-only toolbar buttons (Done, Reset) stay in the horizontal bar, and the reader keeps its own controls (language, jump to, bookmark, text size) in the vertical bar rather than the tab bar.
+- **Open like a book (fold vertical)**: the reader becomes a two-page spread. Bilingual text runs English on the left page and Hebrew on the right with the crease as the gutter, and each prayer's title sits on its own page. In a single language the text keeps its page (Hebrew on the right, English on the left) and the facing page carries the section's contents, the language switch and the text-size slider. Today splits the same way: the day and the service on the left page, the pickers and the services grid on the right.
+- **Half open on a table (fold horizontal)**: the text sits on the upright half and the contents and controls on the flat half.
+- **Language per surface**: closed, or on any single-screen iPhone, the default is Hebrew alone; opened, the default adds the English. Both are separate settings, and a toggle in Settings ("Choose separately when opened", shown only on a foldable) collapses them into one.
+- Every other iPhone and iPad keeps the single-column layout; nothing changes there.
+
+Implementation: `Views/Components/Fold.swift`. The fold comes from `GeometryProxy.reservedRegions(kind: .division)`, the hinge from `onHingeChange` (both iOS 27.1), and toolbar placement from `toolbarVerticalCompressionBehavior` and `axisBehavior`. All of it is gated on the iOS 27.1 SDK (`canImport(SwiftUICore, _version: 8.0.85)`) and on `#available(iOS 27.1, *)`, so the project still builds with Xcode 27.0 and runs on iOS 26.
+
+The cover display is verified on the iPhone Duo simulator (Xcode 27.1 beta, iOS 27.1) in `docs/screenshots/ios271-iphone-duo`. The open and tabletop layouts are written against the API but not yet seen running: the Xcode 27.1 beta ships no control for the hinge, so the simulator stays closed (its hinge reports `closed`, 0°).
+
+| Cover: Today (Hebrew by default) | Cover: reader | Cover: reader with the translation on |
+|---|---|---|
+| ![](docs/screenshots/ios271-iphone-duo/00-home-default.png) | ![](docs/screenshots/ios271-iphone-duo/00-reader-default.png) | ![](docs/screenshots/ios271-iphone-duo/06b-reader-bilingual-tap.png) |
+
+Known beta artifact: iOS 27.1 sometimes paints a blank black disc at the top of the vertical bar (seen in the reader and in sheets, not every run). It is drawn by the system, not the app; explicit sheet detents make it rarer but do not remove it.
+
+Geometry of the simulator, for reference: cover display 466×678 pt at 3x (window is full width with an 84 pt trailing safe-area inset for the vertical bar; an app built with the iOS 27.0 SDK instead gets a 386 pt wide window and a black strip); inner display 669×951 pt at 3x. Build and run it with the 27.1 beta:
+
+```sh
+export DEVELOPER_DIR=/path/to/Xcode-27.1-beta.app/Contents/Developer
+xcodebuild -project Siddur.xcodeproj -scheme Siddur -configuration Debug \
+  -destination 'platform=iOS Simulator,name=iPhone Duo' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+xcrun simctl boot "iPhone Duo"; xcrun simctl install "iPhone Duo" build/Build/Products/Debug-iphonesimulator/Siddur.app
+xcrun simctl launch "iPhone Duo" com.rowshr.siddur
+xcrun simctl io "iPhone Duo" screenshot --display=1 cover.png   # --display=3 is the inner screen
+```
 
 ## Screenshots
 
@@ -23,7 +55,7 @@ Captured on the iPhone 17 Pro simulator, iOS 26.5 (`docs/screenshots`). Also ver
 
 ## Building
 
-Requires Xcode 26 or 27 (iOS 26 SDK or later) for Liquid Glass APIs. Deployment target is iOS 26.0, so one build runs on both iOS 26 and iOS 27.
+Requires Xcode 26 or 27 (iOS 26 SDK or later) for Liquid Glass APIs; the iPhone Duo layouts need the iOS 27.1 SDK (Xcode 27.1 beta) and compile out on older SDKs. Deployment target is iOS 26.0, so one build runs on iOS 26 and 27.
 
 ```sh
 brew install xcodegen      # only if you edit project.yml
@@ -79,8 +111,9 @@ Siddur/
                SiddurLibrary (bundled TOCs), JewishClock (Hebrew date, sunrise/sunset), LocationService
   Settings/    ReadingSettings, FontCatalog, UserLibrary (bookmarks)
   Text/        HTMLText (Sefaria HTML -> styled runs), HebrewText (nikud stripping)
-  Views/       Home, Browse, Reader, Settings, Components (Backdrop, glass pickers, Brand)
-  Debug/       SnapshotDriver (Debug-only screenshot walkthrough, iOS and macOS)
+  Views/       Home, Browse, Reader, Settings, Components (Backdrop, glass pickers, Brand, Fold)
+  Debug/       SnapshotDriver (Debug-only screenshot walkthrough, iOS and macOS),
+               GeometryProbe (logs window, safe area, fold and hinge; `log show --predicate 'subsystem == "com.rowshr.siddur"'`)
   Resources/   Indices/*.json (compact Sefaria TOCs), Fonts/ (OFL), Assets.xcassets
 ```
 

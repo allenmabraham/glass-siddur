@@ -7,30 +7,53 @@ struct HomeView: View {
     @Environment(LocationService.self) private var location
     @State private var showSettings = false
 
+    @Environment(DeviceContext.self) private var device
+
+    /// Margin at the outer edges and on either side of the crease when the Duo is open.
+    private let pageInset: CGFloat = 18
+
     var body: some View {
         @Bindable var settings = settings
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let moment = JewishClock(now: context.date, location: settings.useLocation ? location.coordinate : nil).moment()
-            ScrollView {
-                VStack(spacing: 22) {
-                    NowCard(moment: moment, nusach: settings.nusach)
-                    VStack(spacing: 10) {
-                        LanguageModePicker(mode: $settings.languageMode)
-                            .disabled(!settings.nusach.hasEnglish)
-                            .opacity(settings.nusach.hasEnglish ? 1 : 0.55)
-                        NusachPicker(nusach: $settings.nusach)
+            GeometryReader { proxy in
+                let arrangement = ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, hinge: device.hinge, inset: pageInset)
+                ScrollView {
+                    switch arrangement {
+                    case .spread(let pages):
+                        // Open like a book: today on the left page, the siddur on the right.
+                        HStack(alignment: .top, spacing: pages.gutter) {
+                            VStack(spacing: 22) {
+                                NowCard(moment: moment, nusach: settings.nusach)
+                                continueCardIfAny
+                                browseAll
+                                footer
+                            }
+                            .frame(width: pages.left)
+                            VStack(spacing: 22) {
+                                pickers
+                                servicesGrid(moment: moment)
+                            }
+                            .frame(width: pages.right)
+                        }
+                        .padding(.horizontal, pageInset)
+                        .padding(.top, 6)
+                        .padding(.bottom, 32)
+                    case .page, .tabletop:
+                        VStack(spacing: 22) {
+                            NowCard(moment: moment, nusach: settings.nusach)
+                            pickers
+                            continueCardIfAny
+                            servicesGrid(moment: moment)
+                            browseAll
+                            footer
+                        }
+                        .padding(.horizontal, pageInset)
+                        .padding(.top, 6)
+                        .padding(.bottom, 32)
                     }
-                    if let last = library.lastRead, last.nusach == settings.nusach,
-                       let node = SiddurLibrary.root(for: last.nusach).node(withID: last.nodeID) {
-                        continueCard(node: node, nusach: last.nusach)
-                    }
-                    servicesGrid(moment: moment)
-                    browseAll
-                    footer
                 }
-                .padding(.horizontal, 18)
-                .padding(.top, 6)
-                .padding(.bottom, 32)
+                .animation(.snappy(duration: 0.3), value: arrangement)
             }
             .navigationSubtitle("\(moment.weekdayName) · \(moment.hebrewDateEnglish)")
         }
@@ -42,9 +65,32 @@ struct HomeView: View {
                 Button { showSettings = true } label: { Label("Settings", systemImage: "gearshape") }
             }
         }
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showSettings) {
+            // Explicit detents: on iPhone Duo (iOS 27.1 beta) a sheet with the default
+            // configuration draws a blank close disc in the vertical bar; this form doesn't.
+            SettingsView()
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+        }
         .onAppear { if settings.useLocation { location.requestIfNeeded() } }
         .modifier(HomeSnapshotHooks(showSettings: $showSettings))
+    }
+
+    private var pickers: some View {
+        @Bindable var settings = settings
+        return VStack(spacing: 10) {
+            LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
+                .disabled(!settings.nusach.hasEnglish)
+                .opacity(settings.nusach.hasEnglish ? 1 : 0.55)
+            NusachPicker(nusach: $settings.nusach)
+        }
+    }
+
+    @ViewBuilder private var continueCardIfAny: some View {
+        if let last = library.lastRead, last.nusach == settings.nusach,
+           let node = SiddurLibrary.root(for: last.nusach).node(withID: last.nodeID) {
+            continueCard(node: node, nusach: last.nusach)
+        }
     }
 
     private func continueCard(node: SiddurNode, nusach: Nusach) -> some View {
@@ -145,6 +191,8 @@ struct NowCard: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(moment.slot.title)
                             .font(.system(size: 34, weight: .bold, design: .serif))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
                         Spacer()
                         Text(moment.slot.hebrewTitle)
                             .font(settings.hebrewFont.boldFont(size: 28) ?? settings.hebrewFont.font(size: 28).weight(.bold))
@@ -245,3 +293,4 @@ private struct HomeSnapshotHooks: ViewModifier {
         #endif
     }
 }
+

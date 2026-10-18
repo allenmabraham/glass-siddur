@@ -9,10 +9,24 @@ struct PrayerBlockView: View {
     @Binding var selection: String?
     let retry: () -> Void
     @Environment(ReadingSettings.self) private var settings
+    @Environment(DeviceContext.self) private var device
+    @Environment(\.readerSpread) private var spread
 
     var body: some View {
         VStack(spacing: 18) {
-            heading
+            if let spread, nusach.hasEnglish, settings.languageMode(open: device.isOpen) == .bilingual {
+                // On an open Duo the title sits on each page rather than across the crease.
+                HStack(alignment: .top, spacing: spread.gutter) {
+                    englishHeading.frame(width: spread.left)
+                    hebrewHeading.frame(width: spread.right)
+                }
+                .environment(\.layoutDirection, .leftToRight)
+                .padding(.bottom, 4)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+            } else {
+                heading
+            }
             switch block.state {
             case .loading:
                 placeholder
@@ -37,26 +51,36 @@ struct PrayerBlockView: View {
 
     private var heading: some View {
         VStack(spacing: 6) {
-            HStack(spacing: 14) {
-                rule
-                Text(block.node.heTitle)
-                    .font(settings.hebrewFont.boldFont(size: settings.hebrewPointSize * 1.15) ?? settings.hebrewFont.font(size: settings.hebrewPointSize * 1.15).weight(.bold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
-                    .fixedSize()
-                rule
-            }
-            if !block.node.title.isEmpty {
-                Text(block.node.title.uppercased())
-                    .font(settings.englishFont.font(size: max(11, settings.englishPointSize * 0.68)))
-                    .tracking(2.2)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-            }
+            hebrewHeading
+            englishHeading
         }
         .padding(.bottom, 4)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    private var hebrewHeading: some View {
+        HStack(spacing: 14) {
+            rule
+            Text(block.node.heTitle)
+                .font(settings.hebrewFont.boldFont(size: settings.hebrewPointSize * 1.15) ?? settings.hebrewFont.font(size: settings.hebrewPointSize * 1.15).weight(.bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .fixedSize()
+            rule
+        }
+    }
+
+    @ViewBuilder private var englishHeading: some View {
+        if !block.node.title.isEmpty {
+            Text(block.node.title.uppercased())
+                .font(settings.englishFont.font(size: max(11, settings.englishPointSize * 0.68)))
+                .tracking(2.2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .padding(.top, spread == nil ? 0 : 10)
+        }
     }
 
     private var rule: some View {

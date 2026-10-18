@@ -4,6 +4,7 @@ import Observation
 struct SettingsView: View {
     @Environment(ReadingSettings.self) private var settings
     @Environment(LocationService.self) private var location
+    @Environment(DeviceContext.self) private var device
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -24,9 +25,16 @@ struct SettingsView: View {
                     .labelsHidden()
                 }
 
-                Section("Reading") {
-                    Picker("Language", selection: $settings.languageMode) {
+                Section {
+                    Picker(device.isFoldable ? "Language when closed" : "Language", selection: $settings.languageMode) {
                         ForEach(LanguageMode.allCases) { Text($0.label).tag($0) }
+                    }
+                    if device.isFoldable {
+                        Toggle("Choose separately when opened", isOn: $settings.separateOpenLanguage)
+                        Picker("Language when opened", selection: $settings.openLanguageMode) {
+                            ForEach(LanguageMode.allCases) { Text($0.label).tag($0) }
+                        }
+                        .disabled(!settings.separateOpenLanguage)
                     }
                     Picker("Bilingual layout", selection: $settings.bilingualLayout) {
                         ForEach(BilingualLayout.allCases) { Text($0.label).tag($0) }
@@ -35,6 +43,14 @@ struct SettingsView: View {
                         ForEach(ReaderTheme.allCases) { Text($0.label).tag($0) }
                     }
                     Toggle("Keep screen awake while reading", isOn: $settings.keepScreenAwake)
+                } header: {
+                    Text("Reading")
+                } footer: {
+                    if device.isFoldable {
+                        Text("Closed, the siddur shows the Hebrew alone, as on paper. Opened, the two pages have room for the translation beside it. Turn the separate choice off to read the same way on both screens.")
+                    } else {
+                        Text("Hebrew alone by default, as on paper. Add the English here or with the language switch on the Today screen.")
+                    }
                 }
 
                 Section {
@@ -84,8 +100,10 @@ struct SettingsView: View {
             .navigationTitle("Settings")
             .inlineTitle()
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }.buttonStyle(.glassProminent).tint(.brand)
+                HorizontalBarOnly {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { dismiss() }.buttonStyle(.glassProminent).tint(.brand)
+                    }
                 }
             }
         }

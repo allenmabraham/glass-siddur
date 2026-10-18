@@ -5,6 +5,7 @@ struct SiddurApp: App {
     @State private var settings = ReadingSettings.shared
     @State private var library = UserLibrary.shared
     @State private var location = LocationService.shared
+    @State private var device = DeviceContext.shared
 
     var body: some Scene {
         WindowGroup {
@@ -12,6 +13,8 @@ struct SiddurApp: App {
                 .environment(settings)
                 .environment(library)
                 .environment(location)
+                .environment(device)
+                .modifier(HingeObserver())
                 .preferredColorScheme(settings.theme.colorScheme)
                 .tint(.brand)
         }

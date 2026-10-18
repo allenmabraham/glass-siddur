@@ -44,7 +44,14 @@ enum ReaderTheme: String, CaseIterable, Codable, Identifiable, Sendable {
 final class ReadingSettings {
     static let shared = ReadingSettings()
 
+    /// Language on a single screen: every ordinary iPhone, and iPhone Duo's cover display.
+    /// Hebrew alone by default, as in a printed siddur.
     var languageMode: LanguageMode { didSet { save("languageMode", languageMode.rawValue) } }
+    /// Language once iPhone Duo is opened, when `separateOpenLanguage` is on: the translation
+    /// joins the Hebrew by default, the two pages of the open book being made for it.
+    var openLanguageMode: LanguageMode { didSet { save("openLanguageMode", openLanguageMode.rawValue) } }
+    /// Whether the open display keeps its own language choice.
+    var separateOpenLanguage: Bool { didSet { save("separateOpenLanguage", separateOpenLanguage) } }
     var bilingualLayout: BilingualLayout { didSet { save("bilingualLayout", bilingualLayout.rawValue) } }
     var theme: ReaderTheme { didSet { save("theme", theme.rawValue) } }
     var nusach: Nusach { didSet { save("nusach", nusach.rawValue) } }
@@ -64,7 +71,9 @@ final class ReadingSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        languageMode = LanguageMode(rawValue: defaults.string(forKey: "languageMode") ?? "") ?? .bilingual
+        languageMode = LanguageMode(rawValue: defaults.string(forKey: "languageMode") ?? "") ?? .hebrew
+        openLanguageMode = LanguageMode(rawValue: defaults.string(forKey: "openLanguageMode") ?? "") ?? .bilingual
+        separateOpenLanguage = defaults.object(forKey: "separateOpenLanguage") as? Bool ?? true
         bilingualLayout = BilingualLayout(rawValue: defaults.string(forKey: "bilingualLayout") ?? "") ?? .automatic
         theme = ReaderTheme(rawValue: defaults.string(forKey: "theme") ?? "") ?? .system
         nusach = Nusach(rawValue: defaults.string(forKey: "nusach") ?? "") ?? .ashkenaz
@@ -79,6 +88,22 @@ final class ReadingSettings {
     }
 
     private func save(_ key: String, _ value: Any) { defaults.set(value, forKey: key) }
+
+    // MARK: - Language per surface
+
+    /// The language that applies to the screen in view: `open` is true on an opened iPhone Duo.
+    func languageMode(open: Bool) -> LanguageMode {
+        open && separateOpenLanguage ? openLanguageMode : languageMode
+    }
+
+    func setLanguageMode(_ mode: LanguageMode, open: Bool) {
+        if open && separateOpenLanguage { openLanguageMode = mode } else { languageMode = mode }
+    }
+
+    /// A binding for the pickers, editing whichever choice the current screen uses.
+    func languageModeBinding(open: Bool) -> Binding<LanguageMode> {
+        Binding { self.languageMode(open: open) } set: { self.setLanguageMode($0, open: open) }
+    }
 
     // MARK: - Derived typography
 

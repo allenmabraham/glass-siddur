@@ -40,6 +40,12 @@ final class SnapshotDriver {
         let ariShacharit = SiddurLibrary.root(for: .ari).descendant(titled: ["Shacharit"])!
 
         let scenarios: [Scenario] = [
+            // Whatever the saved settings are; on a fresh install, the Hebrew-only default.
+            Scenario(name: "00-home-default", wait: 2.5) { c in
+                settings.theme = .light; settings.nusach = .ashkenaz
+                c.tab.wrappedValue = .today; c.todayPath.wrappedValue = []
+            },
+            Scenario(name: "00-reader-default", wait: 6) { c in c.todayPath.wrappedValue = [.reader(.ashkenaz, modeh.id)] },
             Scenario(name: "01-home-light", wait: 2.5) { c in
                 settings.theme = .light; settings.nusach = .ashkenaz; settings.languageMode = .bilingual
                 c.tab.wrappedValue = .today; c.todayPath.wrappedValue = []

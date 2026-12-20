@@ -94,8 +94,8 @@ struct ParagraphRow: View {
             if let spread {
                 // An open Duo: English on the left page, Hebrew on the right, the crease between.
                 HStack(alignment: .top, spacing: spread.gutter) {
-                    englishColumn.frame(width: spread.left, alignment: .topLeading)
-                    hebrewColumn.frame(width: spread.right, alignment: .topTrailing)
+                    englishColumn.padding(.trailing, 8).frame(width: spread.left, alignment: .topLeading)
+                    hebrewColumn.padding(.leading, 8).frame(width: spread.right, alignment: .topTrailing)
                 }
                 .environment(\.layoutDirection, .leftToRight)
             } else {
@@ -154,9 +154,11 @@ struct ParagraphRow: View {
                 .environment(\.layoutDirection, .leftToRight)
         } else if spread != nil && startsHebrewOnlyPassage {
             Label("No English translation for this passage.", systemImage: "info.circle")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .font(.body)
+                .foregroundStyle(.primary)
+                .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.thinMaterial, in: .rect(cornerRadius: 16))
         } else {
             Color.clear.frame(height: 1)
         }

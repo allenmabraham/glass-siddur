@@ -72,7 +72,7 @@ final class SnapshotDriver {
             Scenario(name: "10-reader-large-david", wait: 1.5) { _ in
                 settings.bilingualLayout = .automatic; settings.fontScale = 1.5; settings.hebrewFontID = "he.david"
             },
-            Scenario(name: "11-reader-dark", wait: 1.5) { _ in settings.fontScale = 1.0; settings.hebrewFontID = "he.frank"; settings.theme = .dark },
+            Scenario(name: "11-reader-dark", wait: 1.5) { _ in settings.fontScale = 1.0; settings.hebrewFontID = FontCatalog.hebrew[0].id; settings.theme = .dark },
             Scenario(name: "12-reader-no-nikud", wait: 1.5) { _ in settings.theme = .light; settings.showVowels = false },
             Scenario(name: "13-typography-sheet", wait: 2) { _ in settings.showVowels = true; self.showTypography = true },
             Scenario(name: "14-kabbalat-shabbat", wait: 6) { c in
@@ -96,6 +96,7 @@ final class SnapshotDriver {
                 settings.theme = .light; settings.nusach = .ashkenaz; setLanguage(.hebrew)
                 settings.fontScale = 1; settings.showVowels = true; settings.showCantillation = true
                 chumash.mode = .verse; chumash.rashi = .collapsed; chumash.studyShowsOnkelos = true
+                chumash.englishNames = false; chumash.rashiScript = false; settings.hebrewFontID = FontCatalog.hebrew[0].id
                 for aliyah in 0..<7 { progress.setComplete(aliyah < 2, parsha: parsha, aliyah: aliyah, cycle: week.cycleYear) }
                 c.tab.wrappedValue = .today; c.todayPath.wrappedValue = []
             },
@@ -128,8 +129,21 @@ final class SnapshotDriver {
             Scenario(name: "c18-settings", wait: 2) { c in
                 c.chumashPath.wrappedValue = []; c.tab.wrappedValue = .today; self.showSettings = true
             },
-            Scenario(name: "c19-done", wait: 0.5) { c in
-                self.showSettings = false; c.tab.wrappedValue = .chumash
+            Scenario(name: "c19-chumash-tab", wait: 2) { c in
+                self.showSettings = false; c.tab.wrappedValue = .chumash; c.chumashPath.wrappedValue = []
+            },
+            Scenario(name: "c19-rashi-script", wait: 3) { c in
+                chumash.mode = .study; chumash.rashi = .inline; chumash.rashiScript = true
+                c.chumashPath.wrappedValue = [.parsha(parsha), .chumash(.parsha(parsha), focus: nil)]
+            },
+            Scenario(name: "c20-font-noto", wait: 2) { _ in chumash.rashiScript = false; chumash.rashi = .collapsed; chumash.mode = .verse; settings.hebrewFontID = "he.noto" },
+            Scenario(name: "c21-font-cardo", wait: 2) { _ in settings.hebrewFontID = "he.cardo" },
+            Scenario(name: "c22-english-names", wait: 2) { c in
+                settings.hebrewFontID = FontCatalog.hebrew[0].id; chumash.englishNames = true; c.chumashPath.wrappedValue = []
+            },
+            Scenario(name: "c23-english-names-parsha", wait: 2) { c in c.chumashPath.wrappedValue = [.parsha(parsha)] },
+            Scenario(name: "c24-done", wait: 0.5) { c in
+                chumash.englishNames = false; c.chumashPath.wrappedValue = []
             },
         ]
 

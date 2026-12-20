@@ -138,12 +138,10 @@ struct SolarCalculator: Sendable {
         guard let dayStartUTC = utc.date(from: comps) else { return nil }
         let result = dayStartUTC.addingTimeInterval(ut * 3600)
         // Shift so the event lands on the local calendar day of `date`.
-        let offset = Double(timeZone.secondsFromGMT(for: date))
         let localDayStart = calendar.startOfDay(for: date)
         var candidate = result
         if candidate < localDayStart { candidate = candidate.addingTimeInterval(86_400) }
         if candidate >= localDayStart.addingTimeInterval(86_400) { candidate = candidate.addingTimeInterval(-86_400) }
-        _ = offset
         return candidate
     }
 }

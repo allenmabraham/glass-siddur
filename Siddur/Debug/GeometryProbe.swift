@@ -14,7 +14,8 @@ enum GeometryProbe {
         for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
             let screen = scene.screen
             let t = scene.traitCollection
-            log.notice("[\(label)] scene bounds=\(String(describing: scene.coordinateSpace.bounds)) interfaceOrientation=\(scene.interfaceOrientation.rawValue) activationState=\(scene.activationState.rawValue)")
+            let geometry = scene.effectiveGeometry
+            log.notice("[\(label)] scene bounds=\(String(describing: geometry.coordinateSpace.bounds)) interfaceOrientation=\(geometry.interfaceOrientation.rawValue) activationState=\(scene.activationState.rawValue)")
             log.notice("[\(label)] screen bounds=\(String(describing: screen.bounds)) nativeBounds=\(String(describing: screen.nativeBounds)) scale=\(screen.scale) native=\(screen.nativeScale)")
             log.notice("[\(label)] traits idiom=\(t.userInterfaceIdiom.rawValue) h=\(t.horizontalSizeClass.rawValue) v=\(t.verticalSizeClass.rawValue) displayScale=\(t.displayScale) layoutDirection=\(t.layoutDirection.rawValue)")
             for window in scene.windows {

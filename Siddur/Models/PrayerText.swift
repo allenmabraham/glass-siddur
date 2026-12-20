@@ -21,6 +21,13 @@ struct PrayerLeafText: Hashable, Sendable, Codable {
     let hebrewVersionTitle: String?
     let englishVersionTitle: String?
     let paragraphs: [PrayerParagraph]
+
+    /// One note per gap, not one for every verse in a Hebrew-only prayer.
+    func startsHebrewOnlyPassage(at offset: Int) -> Bool {
+        let paragraph = paragraphs[offset]
+        return paragraph.hasHebrew && !paragraph.hasEnglish &&
+            (offset == 0 || paragraphs[offset - 1].hasEnglish)
+    }
 }
 
 /// A prayer as displayed in the reader: the TOC node plus its loaded text.

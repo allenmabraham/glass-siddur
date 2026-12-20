@@ -22,6 +22,7 @@ final class SnapshotDriver {
     var showSettings = false
     var searchQuery = ""
     var selectedRow: String?
+    var jumpTarget: String?
 
     struct Scenario {
         let name: String
@@ -33,6 +34,9 @@ final class SnapshotDriver {
         guard let directory else { return }
         try? FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
         let settings = ReadingSettings.shared
+        func setLanguage(_ mode: LanguageMode) {
+            settings.setLanguageMode(mode, open: DeviceContext.shared.isOpen)
+        }
         let ashk = SiddurLibrary.root(for: .ashkenaz)
         let shacharit = ashk.descendant(titled: ["Weekday", "Shacharit"])!
         let modeh = ashk.descendant(titled: ["Weekday", "Shacharit", "Preparatory Prayers"])!
@@ -46,8 +50,11 @@ final class SnapshotDriver {
                 c.tab.wrappedValue = .today; c.todayPath.wrappedValue = []
             },
             Scenario(name: "00-reader-default", wait: 6) { c in c.todayPath.wrappedValue = [.reader(.ashkenaz, modeh.id)] },
+            Scenario(name: "00-reader-jump-tefillin", wait: 2) { _ in
+                self.jumpTarget = modeh.descendant(titled: ["Tefillin"])?.id
+            },
             Scenario(name: "01-home-light", wait: 2.5) { c in
-                settings.theme = .light; settings.nusach = .ashkenaz; settings.languageMode = .bilingual
+                settings.theme = .light; settings.nusach = .ashkenaz; setLanguage(.bilingual)
                 c.tab.wrappedValue = .today; c.todayPath.wrappedValue = []
             },
             Scenario(name: "02-home-dark", wait: 1.5) { _ in settings.theme = .dark },
@@ -58,10 +65,10 @@ final class SnapshotDriver {
                 c.tab.wrappedValue = .today; c.todayPath.wrappedValue = [.reader(.ashkenaz, modeh.id)]
             },
             Scenario(name: "06b-reader-bilingual-tap", wait: 1.5) { _ in self.selectedRow = "\(modeh.leaves[0].id)#1" },
-            Scenario(name: "07-reader-hebrew", wait: 1.5) { _ in self.selectedRow = nil; settings.languageMode = .hebrew },
+            Scenario(name: "07-reader-hebrew", wait: 1.5) { _ in self.selectedRow = nil; setLanguage(.hebrew) },
             Scenario(name: "07b-reader-hebrew-tap-reveal", wait: 1.5) { _ in self.selectedRow = "\(modeh.leaves[0].id)#1" },
-            Scenario(name: "08-reader-english", wait: 1.5) { _ in settings.languageMode = .english },
-            Scenario(name: "09-reader-stacked", wait: 1.5) { _ in self.selectedRow = nil; settings.languageMode = .bilingual; settings.bilingualLayout = .stacked },
+            Scenario(name: "08-reader-english", wait: 1.5) { _ in setLanguage(.english) },
+            Scenario(name: "09-reader-stacked", wait: 1.5) { _ in self.selectedRow = nil; setLanguage(.bilingual); settings.bilingualLayout = .stacked },
             Scenario(name: "10-reader-large-david", wait: 1.5) { _ in
                 settings.bilingualLayout = .automatic; settings.fontScale = 1.5; settings.hebrewFontID = "he.david"
             },

@@ -6,13 +6,45 @@ struct Backdrop: View {
     enum Style { case home, reader }
     var style: Style = .home
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        #if canImport(SwiftUICore, _version: 8.0)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            ReducedResourceBackdrop(style: style, reduceMotion: reduceMotion)
+        } else {
+            BackdropCanvas(style: style, paused: style == .reader || reduceMotion)
+        }
+        #else
+        BackdropCanvas(style: style, paused: style == .reader || reduceMotion)
+        #endif
+    }
+}
+
+#if canImport(SwiftUICore, _version: 8.0)
+@available(iOS 27.0, macOS 27.0, *)
+private struct ReducedResourceBackdrop: View {
+    let style: Backdrop.Style
+    let reduceMotion: Bool
+    @Environment(\.systemPrefersReducedResourceUsage) private var reducedResources
+
+    var body: some View {
+        BackdropCanvas(style: style, paused: style == .reader || reduceMotion || reducedResources)
+    }
+}
+#endif
+
+private struct BackdropCanvas: View {
+    let style: Backdrop.Style
+    let paused: Bool
+
     @Environment(\.colorScheme) private var colorScheme
     @Environment(ReadingSettings.self) private var settings
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 12, paused: style == .reader)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let drift = style == .home ? 0.035 : 0.0
+        TimelineView(.animation(minimumInterval: 1 / 12, paused: paused)) { context in
+            let t = paused ? 0 : context.date.timeIntervalSinceReferenceDate
+            let drift = (style == .home && !paused) ? 0.035 : 0.0
             MeshGradient(
                 width: 3, height: 3,
                 points: [

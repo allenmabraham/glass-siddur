@@ -3,7 +3,7 @@ options:
   bundleIdPrefix: com.rowshr
   deploymentTarget:
     iOS: "26.0"
-  xcodeVersion: "26.0"
+  xcodeVersion: "27.2"
   createIntermediateGroups: true
   groupSortPosition: top
 settings:
@@ -45,3 +45,15 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         CODE_SIGN_STYLE: Automatic
         SWIFT_EMIT_LOC_STRINGS: YES
+  SiddurTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SiddurTests
+    dependencies:
+      - target: Siddur
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rowshr.siddur.tests
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: YES

@@ -1,6 +1,6 @@
 # Siddur
 
-A native iOS 26 siddur with Liquid Glass UI. Hebrew on the right, English on the left, every paragraph paired with its translation. Text comes from [Sefaria](https://www.sefaria.org).
+A native iOS 26 & iOS 27 siddur with Liquid Glass UI. Hebrew on the right, English on the left, every paragraph paired with its translation. Text comes from [Sefaria](https://www.sefaria.org).
 
 ## Features
 
@@ -16,38 +16,43 @@ A native iOS 26 siddur with Liquid Glass UI. Hebrew on the right, English on the
 
 ## iPhone Duo
 
-The app is built for Apple's foldable. What it does on each surface:
+Captured on Apple's iPhone Duo simulator, iOS 27.2 (`24B91016s`). The cover and inner displays are separate simulator screens. These previews are scaled down from 1398×2034 and 2853×2007 pixels.
+
+| Cover | Inner display |
+|---|---|
+| <img src="docs/screenshots/ios272-iphone-duo/cover_today.jpg" width="280" alt="Today on the cover"> | <img src="docs/screenshots/ios272-iphone-duo/inner_today.jpg" width="580" alt="Today with a separate service index"> |
+| <img src="docs/screenshots/ios272-iphone-duo/cover_translation.jpg" width="280" alt="Tap for an inline translation"> | <img src="docs/screenshots/ios272-iphone-duo/inner_reader.jpg" width="580" alt="The same paragraph highlighted on facing pages"> |
+
+More inner-display examples: [Hebrew with contents](docs/screenshots/ios272-iphone-duo/inner_contents.jpg) · [Dark mode](docs/screenshots/ios272-iphone-duo/inner_dark.jpg).
 
 - **Cover display (closed)**: iOS 27.1 puts the status cluster, the tab bar and the toolbar items in a vertical glass bar on the trailing edge; the app takes the full width beside it. Text-only toolbar buttons (Done, Reset) stay in the horizontal bar, and the reader keeps its own controls (language, jump to, bookmark, text size) in the vertical bar rather than the tab bar.
-- **Open like a book (fold vertical)**: the reader becomes a two-page spread. Bilingual text runs English on the left page and Hebrew on the right with the crease as the gutter, and each prayer's title sits on its own page. In a single language the text keeps its page (Hebrew on the right, English on the left) and the facing page carries the section's contents, the language switch and the text-size slider. Today splits the same way: the day and the service on the left page, the pickers and the services grid on the right.
+- **Open like a book (fold vertical)**: the reader becomes a two-page spread. English sits on the left, Hebrew on the right. Each paragraph and its translation scroll together; tap to highlight both sides. In a single language, the facing page shows the section's contents, the language switch and the text-size slider. Today keeps the current service, language and nusach on one side and a separately scrolling index of daily and Shabbat services on the other.
 - **Half open on a table (fold horizontal)**: the text sits on the upright half and the contents and controls on the flat half.
 - **Language per surface**: closed, or on any single-screen iPhone, the default is Hebrew alone; opened, the default adds the English. Both are separate settings, and a toggle in Settings ("Choose separately when opened", shown only on a foldable) collapses them into one.
-- Every other iPhone and iPad keeps the single-column layout; nothing changes there.
+- Other iPhones and iPads keep a single reading surface.
 
-Implementation: `Views/Components/Fold.swift`. The fold comes from `GeometryProxy.reservedRegions(kind: .division)`, the hinge from `onHingeChange` (both iOS 27.1), and toolbar placement from `toolbarVerticalCompressionBehavior` and `axisBehavior`. All of it is gated on the iOS 27.1 SDK (`canImport(SwiftUICore, _version: 8.0.85)`) and on `#available(iOS 27.1, *)`, so the project still builds with Xcode 27.0 and runs on iOS 26.
+`Siddur/Views/Components/Fold.swift` uses `GeometryProxy.reservedRegions(kind: .division, options: .includeInactive, layoutDirectionBehavior: .fixed)` to locate the spine even when the phone is flat. A flat, horizontal division allows two columns if the window has room. Layout follows the view's geometry, not hinge angles. `onHingeChange` selects the display's language preference. `toolbarVerticalCompressionBehavior` and `axisBehavior` let the system place the controls. These APIs are gated on the iOS 27.1 SDK and runtime.
 
-The cover display is verified on the iPhone Duo simulator (Xcode 27.1 beta, iOS 27.1) in `docs/screenshots/ios271-iphone-duo`. The open and tabletop layouts are written against the API but not yet seen running: the Xcode 27.1 beta ships no control for the hinge, so the simulator stays closed (its hinge reports `closed`, 0°).
+### Run on iPhone Duo
 
-| Cover: Today (Hebrew by default) | Cover: reader | Cover: reader with the translation on |
-|---|---|---|
-| ![](docs/screenshots/ios271-iphone-duo/00-home-default.png) | ![](docs/screenshots/ios271-iphone-duo/00-reader-default.png) | ![](docs/screenshots/ios271-iphone-duo/06b-reader-bilingual-tap.png) |
-
-Known beta artifact: iOS 27.1 sometimes paints a blank black disc at the top of the vertical bar (seen in the reader and in sheets, not every run). It is drawn by the system, not the app; explicit sheet detents make it rarer but do not remove it.
-
-Geometry of the simulator, for reference: cover display 466×678 pt at 3x (window is full width with an 84 pt trailing safe-area inset for the vertical bar; an app built with the iOS 27.0 SDK instead gets a 386 pt wide window and a black strip); inner display 669×951 pt at 3x. Build and run it with the 27.1 beta:
+In Xcode 27.2 → Settings → Components, install the **iPhone Duo** runtime. The ordinary iOS 27.2 runtime (`24B8117`) excludes Duo. Check `xcrun simctl list runtimes` for the identifier ending in `iOS-27-2-iPhone19-4`. For this Xcode release, the Duo build is `24B91016s` (`xcodebuild -downloadPlatform iOS -buildVersion 24B91016s -architectureVariant arm64`). Use the UDID of an existing Duo or create one:
 
 ```sh
-export DEVELOPER_DIR=/path/to/Xcode-27.1-beta.app/Contents/Developer
+DUO=$(xcrun simctl create "Siddur Duo" com.apple.CoreSimulator.SimDeviceType.iPhone-Duo \
+  com.apple.CoreSimulator.SimRuntime.iOS-27-2-iPhone19-4)
+xcrun simctl bootstatus "$DUO" -b
 xcodebuild -project Siddur.xcodeproj -scheme Siddur -configuration Debug \
-  -destination 'platform=iOS Simulator,name=iPhone Duo' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-xcrun simctl boot "iPhone Duo"; xcrun simctl install "iPhone Duo" build/Build/Products/Debug-iphonesimulator/Siddur.app
-xcrun simctl launch "iPhone Duo" com.rowshr.siddur
-xcrun simctl io "iPhone Duo" screenshot --display=1 cover.png   # --display=3 is the inner screen
+  -destination "platform=iOS Simulator,id=$DUO" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+xcrun simctl install "$DUO" build/Build/Products/Debug-iphonesimulator/Siddur.app
+xcrun simctl launch "$DUO" com.rowshr.siddur
+xcrun simctl io "$DUO" enumerate
 ```
+
+Use Device Hub's Closed, Partially Open and Open controls. Start on the cover, open a service, select a paragraph and unfold. Check that the same prayer is visible on both pages, switch to Hebrew and jump to another prayer from Contents, then close and reopen. Rotate the partially open device to check tabletop mode. Use `xcrun simctl io "$DUO" screenshot --display=<powered-screen-id> shot.png` for each pose.
 
 ## Screenshots
 
-Captured on the iPhone 17 Pro simulator, iOS 26.5 (`docs/screenshots`). Also verified on iOS 27.0 with Xcode 27 RC on iPhone 18 Pro (`docs/screenshots/ios27-iphone18pro`) and iPad Pro 11-inch (`docs/screenshots/ios27-ipadpro11`): the Xcode 27 build has no code warnings, and none of the SwiftUI APIs used are deprecated in iOS 27.
+Earlier single-screen examples, captured on the iPhone 17 Pro simulator, iOS 26.5 (`docs/screenshots`). See [iPhone Duo](#iphone-duo) for the updated Today and Reader screens.
 
 | Today | Reader (paired) | Tap to reveal |
 |---|---|---|
@@ -55,7 +60,7 @@ Captured on the iPhone 17 Pro simulator, iOS 26.5 (`docs/screenshots`). Also ver
 
 ## Building
 
-Requires Xcode 26 or 27 (iOS 26 SDK or later) for Liquid Glass APIs; the iPhone Duo layouts need the iOS 27.1 SDK (Xcode 27.1 beta) and compile out on older SDKs. Deployment target is iOS 26.0, so one build runs on iOS 26 and 27.
+Requires Xcode 26 or 27 (iOS 26 SDK or later) for Liquid Glass APIs; iOS 27 enhancements (reader toolbar minimization, reduced-resource backdrop pausing, iOS 27 Search bar placement) and iPhone Duo layouts compile out cleanly on older SDKs. Deployment target is iOS 26.0, so one build runs on iOS 26 and iOS 27.2.
 
 ```sh
 brew install xcodegen      # only if you edit project.yml
@@ -63,15 +68,15 @@ xcodegen generate          # regenerates Siddur.xcodeproj
 open Siddur.xcodeproj
 ```
 
-Select the Siddur scheme, pick an iPhone running iOS 26, and run. Set your team under Signing & Capabilities for a device build.
+Select the Siddur scheme, pick an iPhone running iOS 26 or 27, and run. Set your team under Signing & Capabilities for a device build.
 
 ## Building and testing from the command line
 
 ```sh
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export DEVELOPER_DIR=/Applications/Xcode-27.2.app/Contents/Developer
 xcodebuild -project Siddur.xcodeproj -scheme Siddur -configuration Debug \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-xcrun simctl boot "iPhone 17 Pro"; xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Siddur.app
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
+xcrun simctl boot "iPhone 18 Pro"; xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Siddur.app
 xcrun simctl launch booted com.rowshr.siddur
 ```
 
@@ -80,6 +85,7 @@ xcrun simctl launch booted com.rowshr.siddur
 `Siddur/Debug/SnapshotDriver.swift` (Debug builds only) walks every screen when the app is launched with `SIDDUR_SNAPSHOT_DIR` set. On iOS it writes `<name>.ready` markers into that directory and waits for `<name>.done`, so a shell loop can take the screenshots:
 
 ```sh
+setopt nullglob 2>/dev/null || shopt -s nullglob
 DIR="$(xcrun simctl get_app_container booted com.rowshr.siddur data)/tmp/snap"; mkdir -p "$DIR"
 SIMCTL_CHILD_SIDDUR_SNAPSHOT_DIR="$DIR" xcrun simctl launch --terminate-running-process booted com.rowshr.siddur
 while [ ! -e "$DIR/ALL-DONE" ]; do

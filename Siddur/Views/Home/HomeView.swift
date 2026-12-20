@@ -8,56 +8,40 @@ struct HomeView: View {
     @State private var showSettings = false
 
     @Environment(DeviceContext.self) private var device
+    @Environment(\.layoutDirection) private var direction
 
     /// Margin at the outer edges and on either side of the crease when the Duo is open.
     private let pageInset: CGFloat = 18
 
     var body: some View {
-        @Bindable var settings = settings
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let moment = JewishClock(now: context.date, location: settings.useLocation ? location.coordinate : nil).moment()
             GeometryReader { proxy in
-                let arrangement = ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, hinge: device.hinge, inset: pageInset)
-                ScrollView {
-                    switch arrangement {
-                    case .spread(let pages):
-                        // Open like a book: today on the left page, the siddur on the right.
-                        HStack(alignment: .top, spacing: pages.gutter) {
-                            VStack(spacing: 22) {
-                                NowCard(moment: moment, nusach: settings.nusach)
-                                continueCardIfAny
-                                browseAll
-                                footer
-                            }
-                            .frame(width: pages.left)
-                            VStack(spacing: 22) {
-                                pickers
-                                servicesGrid(moment: moment)
-                            }
-                            .frame(width: pages.right)
-                        }
-                        .padding(.horizontal, pageInset)
-                        .padding(.top, 6)
-                        .padding(.bottom, 32)
-                    case .page, .tabletop:
-                        VStack(spacing: 22) {
-                            NowCard(moment: moment, nusach: settings.nusach)
-                            pickers
-                            continueCardIfAny
-                            servicesGrid(moment: moment)
-                            browseAll
-                            footer
-                        }
-                        .padding(.horizontal, pageInset)
-                        .padding(.top, 6)
-                        .padding(.bottom, 32)
+                let arrangement = ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, inset: pageInset)
+                switch arrangement {
+                case .spread(let pages):
+                    // Scroll the service index without losing the current prayer.
+                    HStack(spacing: pages.gutter - 2 * pageInset) {
+                        today(moment, includeServices: false)
+                            .frame(width: pages.left + 2 * pageInset)
+                            .environment(\.layoutDirection, direction)
+                        serviceIndex(moment)
+                            .frame(width: pages.right + 2 * pageInset)
+                            .environment(\.layoutDirection, direction)
                     }
+                    .environment(\.layoutDirection, .leftToRight)
+                case .tabletop(let top, let gap):
+                    VStack(spacing: gap) {
+                        today(moment, includeServices: false).frame(height: top)
+                        serviceIndex(moment)
+                    }
+                case .page:
+                    today(moment, includeServices: true)
                 }
-                .animation(.snappy(duration: 0.3), value: arrangement)
             }
             .navigationSubtitle("\(moment.weekdayName) · \(moment.hebrewDateEnglish)")
         }
-        .scrollEdgeEffectStyle(.soft, for: .top)
+        .softScrollEdges()
         .background(Backdrop(style: .home))
         .navigationTitle("Siddur")
         .toolbar {
@@ -76,13 +60,72 @@ struct HomeView: View {
         .modifier(HomeSnapshotHooks(showSettings: $showSettings))
     }
 
-    private var pickers: some View {
+    private func today(_ moment: JewishClock.Moment, includeServices: Bool) -> some View {
         @Bindable var settings = settings
-        return VStack(spacing: 10) {
-            LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
-                .disabled(!settings.nusach.hasEnglish)
-                .opacity(settings.nusach.hasEnglish ? 1 : 0.55)
-            NusachPicker(nusach: $settings.nusach)
+        return ScrollView {
+            VStack(spacing: 18) {
+                NowCard(moment: moment, nusach: settings.nusach)
+                VStack(spacing: 12) {
+                    if settings.nusach.hasEnglish {
+                        LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
+                    }
+                    NusachPicker(nusach: $settings.nusach)
+                }
+                continueCardIfAny
+                if includeServices { servicesGrid(moment: moment) }
+                browseAll
+                footer
+            }
+            .padding(.horizontal, pageInset)
+            .padding(.top, 6)
+            .padding(.bottom, 32)
+        }
+    }
+
+    private func serviceIndex(_ moment: JewishClock.Moment) -> some View {
+        List {
+            Section {
+                serviceRows([.shacharit, .mincha, .maariv, .bedtimeShema], current: moment.slot)
+            } header: {
+                SectionHeading(title: "Daily", hebrew: "חול")
+            }
+            if settings.nusach.hasShabbat {
+                Section {
+                    serviceRows([.kabbalatShabbat, .shabbatMaariv, .shabbatShacharit, .shabbatMusaf, .shabbatMincha, .havdalah], current: moment.slot)
+                } header: {
+                    SectionHeading(title: "Shabbat", hebrew: "שבת")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .contentMargins(.top, 6, for: .scrollContent)
+        .scrollContentBackground(.hidden)
+    }
+
+    private func serviceRows(_ slots: [ServiceSlot], current: ServiceSlot) -> some View {
+        ForEach(slots) { slot in
+            if let node = SiddurLibrary.node(for: slot, in: settings.nusach) {
+                NavigationLink(value: Route.reader(settings.nusach, node.id)) {
+                    HStack(spacing: 12) {
+                        Image(systemName: slot.symbol)
+                            .foregroundStyle(Color.brand)
+                            .frame(width: 24)
+                        ViewThatFits(in: .horizontal) {
+                            HStack {
+                                Text(slot.title)
+                                Spacer()
+                                Text(slot.hebrewTitle).foregroundStyle(.secondary)
+                            }
+                            VStack(alignment: .leading) {
+                                Text(slot.title)
+                                Text(slot.hebrewTitle).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .fontWeight(slot == current ? .semibold : .regular)
+                }
+                .listRowBackground(Color.brand.opacity(slot == current ? 0.16 : 0).background(.thinMaterial))
+            }
         }
     }
 
@@ -106,7 +149,7 @@ struct HomeView: View {
                     }
                     Spacer()
                     Text(node.heTitle).font(.body).foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
             }
         }
@@ -140,8 +183,7 @@ struct HomeView: View {
                     Label("Browse the whole siddur", systemImage: "books.vertical")
                         .font(.headline)
                     Spacer()
-                    Text(settings.nusach.hebrewName).foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
             }
         }
@@ -165,58 +207,65 @@ struct NowCard: View {
 
     private var node: SiddurNode? { SiddurLibrary.node(for: moment.slot, in: nusach) }
 
+    private var evening: Bool {
+        [.maariv, .shabbatMaariv, .bedtimeShema, .havdalah].contains(moment.slot)
+    }
+
     var body: some View {
-        SurfaceCard(padding: 22, cornerRadius: 30) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(dayLabel)
-                            .font(.caption.weight(.semibold))
-                            .textCase(.uppercase)
-                            .tracking(1.2)
-                            .foregroundStyle(.secondary)
-                        Text(moment.hebrewDateHebrew)
-                            .font(settings.hebrewFont.font(size: 22))
-                    }
-                    Spacer()
-                    Image(systemName: moment.slot.symbol)
-                        .font(.system(size: 30))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundStyle(Color.brand)
-                }
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(dayLabel)
+                    .font(.caption.weight(.semibold))
+                    .textCase(.uppercase)
+                    .tracking(1)
+                Spacer()
+                Text(moment.hebrewDateHebrew).font(settings.hebrewFont.font(size: 19))
+            }
+            .foregroundStyle(.white.opacity(0.88))
+            HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Now")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(moment.slot.title)
-                            .font(.system(size: 34, weight: .bold, design: .serif))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                        Spacer()
-                        Text(moment.slot.hebrewTitle)
-                            .font(settings.hebrewFont.boldFont(size: 28) ?? settings.hebrewFont.font(size: 28).weight(.bold))
-                    }
+                    Text(moment.slot.title)
+                        .font(.system(.largeTitle, design: .serif, weight: .bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(moment.slot.hebrewTitle)
+                        .font(settings.hebrewFont.font(size: 24))
                 }
-                HStack(spacing: 10) {
-                    if let node {
-                        NavigationLink(value: Route.reader(nusach, node.id)) {
-                            Label("Begin", systemImage: "book")
-                        }
-                        .buttonStyle(.brandGlass)
+                .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Image(systemName: evening ? "moon.stars.fill" : "sun.max.fill")
+                    .font(.system(size: 36))
+                    .foregroundStyle(.white, .yellow)
+                    .shadow(color: .yellow.opacity(0.65), radius: 15)
+                    .padding(.trailing, 12)
+                    .accessibilityHidden(true)
+            }
+            if moment.isRoshChodesh {
+                Label("Rosh Chodesh", systemImage: "moon.circle.fill").font(.subheadline)
+            }
+            HStack {
+                if let node {
+                    NavigationLink(value: Route.reader(nusach, node.id)) {
+                        Label("Begin", systemImage: "book.fill")
+                            .font(.headline)
                     }
-                    if moment.isRoshChodesh {
-                        badge("Rosh Chodesh", "moon.circle.fill")
-                    }
-                    Spacer()
-                    if let sunset = moment.sunset {
-                        Label(sunset.formatted(date: .omitted, time: .shortened), systemImage: "sunset")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
+                    .buttonStyle(.glassProminent)
+                    .tint(.white)
+                    .foregroundStyle(Color(red: 0.09, green: 0.13, blue: 0.32))
+                    .controlSize(.large)
+                    .accessibilityLabel("Begin \(moment.slot.title)")
+                }
+                if let sunset = moment.sunset {
+                    Label(sunset.formatted(date: .omitted, time: .shortened), systemImage: "sunset.fill")
+                        .font(.caption.weight(.medium))
+                        .padding(8)
+                        .background(.black.opacity(0.35), in: .capsule)
                 }
             }
         }
+        .padding(20)
+        .foregroundStyle(.white)
+        .background { PrayerSky(evening: evening) }
+        .clipShape(.rect(cornerRadius: 28, style: .continuous))
     }
 
     private var dayLabel: String {
@@ -226,14 +275,6 @@ struct NowCard: View {
         case .shabbat: "Shabbat Kodesh"
         case .motzaeiShabbat: "Motza'ei Shabbat"
         }
-    }
-
-    private func badge(_ text: String, _ symbol: String) -> some View {
-        Label(text, systemImage: symbol)
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
-            .glassEffect(.regular.tint(Color.brand.opacity(0.35)), in: .capsule)
     }
 }
 

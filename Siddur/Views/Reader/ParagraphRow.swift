@@ -11,16 +11,19 @@ struct ParagraphRow: View {
     let nusach: Nusach
     var rowID: String = ""
     @Binding var selection: String?
+    let startsHebrewOnlyPassage: Bool
     @Environment(ReadingSettings.self) private var settings
     @Environment(DeviceContext.self) private var device
     @Environment(\.readerWidth) private var availableWidth
     @Environment(\.readerSpread) private var spread
 
-    init(paragraph: PrayerParagraph, nusach: Nusach, rowID: String = "", selection: Binding<String?> = .constant(nil)) {
+    init(paragraph: PrayerParagraph, nusach: Nusach, rowID: String = "",
+         selection: Binding<String?> = .constant(nil), startsHebrewOnlyPassage: Bool = false) {
         self.paragraph = paragraph
         self.nusach = nusach
         self.rowID = rowID
         self._selection = selection
+        self.startsHebrewOnlyPassage = startsHebrewOnlyPassage
     }
 
     private var mode: LanguageMode {
@@ -36,15 +39,16 @@ struct ParagraphRow: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
             .background {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(Color.brand.opacity(isSelected ? 0.12 : 0))
-            }
-            .overlay(alignment: .leading) {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(Color.brand)
-                        .frame(width: 3)
-                        .padding(.vertical, 6)
+                    if let spread {
+                        HStack(spacing: spread.gutter - 20) {
+                            highlight(edge: .leading).frame(width: spread.left + 20)
+                            highlight(edge: .trailing).frame(width: spread.right + 20)
+                        }
+                        .environment(\.layoutDirection, .leftToRight)
+                    } else {
+                        highlight(edge: .leading)
+                    }
                 }
             }
             .padding(.horizontal, -10)
@@ -56,6 +60,14 @@ struct ParagraphRow: View {
                 }
             }
             .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func highlight(edge: Alignment) -> some View {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+            .fill(Color.brand.opacity(0.12))
+            .overlay(alignment: edge) {
+                Capsule().fill(Color.brand).frame(width: 3).padding(.vertical, 6)
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -82,8 +94,8 @@ struct ParagraphRow: View {
             if let spread {
                 // An open Duo: English on the left page, Hebrew on the right, the crease between.
                 HStack(alignment: .top, spacing: spread.gutter) {
-                    englishColumn.frame(width: spread.left, alignment: .topLeading)
-                    hebrewColumn.frame(width: spread.right, alignment: .topTrailing)
+                    englishColumn.padding(.trailing, 8).frame(width: spread.left, alignment: .topLeading)
+                    hebrewColumn.padding(.leading, 8).frame(width: spread.right, alignment: .topTrailing)
                 }
                 .environment(\.layoutDirection, .leftToRight)
             } else {
@@ -140,6 +152,13 @@ struct ParagraphRow: View {
                 .multilineTextAlignment(isInstruction ? .center : .leading)
                 .frame(maxWidth: .infinity, alignment: isInstruction ? .center : .leading)
                 .environment(\.layoutDirection, .leftToRight)
+        } else if spread != nil && startsHebrewOnlyPassage {
+            Label("No English translation for this passage.", systemImage: "info.circle")
+                .font(.body)
+                .foregroundStyle(.primary)
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.thinMaterial, in: .rect(cornerRadius: 16))
         } else {
             Color.clear.frame(height: 1)
         }

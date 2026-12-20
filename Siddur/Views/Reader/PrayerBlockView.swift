@@ -16,8 +16,13 @@ struct PrayerBlockView: View {
         VStack(spacing: 18) {
             if let spread, nusach.hasEnglish, settings.languageMode(open: device.isOpen) == .bilingual {
                 // On an open Duo the title sits on each page rather than across the crease.
-                HStack(alignment: .top, spacing: spread.gutter) {
-                    englishHeading.frame(width: spread.left)
+                HStack(spacing: spread.gutter) {
+                    HStack(spacing: 14) {
+                        rule
+                        englishHeading.layoutPriority(1)
+                        rule
+                    }
+                    .frame(width: spread.left)
                     hebrewHeading.frame(width: spread.right)
                 }
                 .environment(\.layoutDirection, .leftToRight)
@@ -39,8 +44,10 @@ struct PrayerBlockView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     VStack(spacing: settings.hebrewPointSize * 0.9) {
-                        ForEach(text.paragraphs) { paragraph in
-                            ParagraphRow(paragraph: paragraph, nusach: nusach, rowID: "\(block.id)#\(paragraph.index)", selection: $selection)
+                        ForEach(text.paragraphs.enumerated(), id: \.element.id) { offset, paragraph in
+                            ParagraphRow(paragraph: paragraph, nusach: nusach,
+                                         rowID: "\(block.id)#\(paragraph.index)", selection: $selection,
+                                         startsHebrewOnlyPassage: text.startsHebrewOnlyPassage(at: offset))
                         }
                     }
                 }
@@ -64,9 +71,9 @@ struct PrayerBlockView: View {
             rule
             Text(block.node.heTitle)
                 .font(settings.hebrewFont.boldFont(size: settings.hebrewPointSize * 1.15) ?? settings.hebrewFont.font(size: settings.hebrewPointSize * 1.15).weight(.bold))
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .fixedSize()
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .layoutPriority(1)
             rule
         }
     }
@@ -78,8 +85,7 @@ struct PrayerBlockView: View {
                 .tracking(2.2)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .padding(.top, spread == nil ? 0 : 10)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

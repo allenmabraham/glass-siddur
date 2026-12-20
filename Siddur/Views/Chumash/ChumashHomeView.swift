@@ -55,7 +55,8 @@ struct ChumashHomeView: View {
     }
 
     private func subtitle(_ week: ParshaCalendar.Week) -> String {
-        "\(week.parshiyot.compactMap { ChumashLibrary.parsha($0)?.title }.joined(separator: "–")) · " + (chumash.israelSchedule ? "Israel" : "Diaspora")
+        // Isolated, so a Hebrew name doesn't turn the whole line right-to-left.
+        "\u{2068}\(chumash.name(ofParshiyot: week.parshiyot))\u{2069} · " + (chumash.israelSchedule ? "Israel" : "Diaspora")
     }
 
     private func overview(_ week: ParshaCalendar.Week, includeBooks: Bool) -> some View {
@@ -90,13 +91,21 @@ struct ChumashHomeView: View {
                             .foregroundStyle(Color.brand)
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Continue").font(.caption.weight(.semibold)).foregroundStyle(.secondary).textCase(.uppercase)
-                            Text(place.passage.title).font(.headline)
+                            if chumash.englishNames {
+                                Text(place.passage.title).font(.headline)
+                            } else {
+                                Text(place.passage.heTitle)
+                                    .font(settings.hebrewFont.font(size: 19).weight(.semibold))
+                                    .lineLimit(1)
+                            }
                         }
                         Spacer()
-                        Text(place.passage.heTitle)
-                            .font(settings.hebrewFont.font(size: 18))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        if chumash.englishNames {
+                            Text(place.passage.heTitle)
+                                .font(settings.hebrewFont.font(size: 18))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                        }
                         Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                     }
                 }
@@ -135,7 +144,7 @@ struct ChumashHomeView: View {
                             .foregroundStyle(Color.brand)
                     }
                 } header: {
-                    SectionHeading(title: ChumashLibrary.books[book].title, hebrew: ChumashLibrary.books[book].heTitle)
+                    BookHeading(book: book)
                 }
             }
         }
@@ -190,6 +199,7 @@ struct ParshaRow: View {
     let cycle: Int
     var isThisWeek = false
     @Environment(ReadingSettings.self) private var settings
+    @Environment(ChumashSettings.self) private var chumash
     @Environment(ShnayimMikraProgress.self) private var progress
 
     var body: some View {
@@ -198,7 +208,11 @@ struct ParshaRow: View {
                 .frame(width: 22, height: 22)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(parsha.title)
+                    if chumash.englishNames {
+                        Text(parsha.title)
+                    } else {
+                        Text(parsha.heTitle).font(settings.hebrewFont.font(size: 20))
+                    }
                     if isThisWeek {
                         Text("This week")
                             .font(.caption2.weight(.semibold))
@@ -211,9 +225,11 @@ struct ParshaRow: View {
                 Text(parsha.range.description).font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(parsha.heTitle)
-                .font(settings.hebrewFont.font(size: 19))
-                .foregroundStyle(.secondary)
+            if chumash.englishNames {
+                Text(parsha.heTitle)
+                    .font(settings.hebrewFont.font(size: 19))
+                    .foregroundStyle(.secondary)
+            }
         }
         .fontWeight(isThisWeek ? .semibold : .regular)
     }
@@ -224,6 +240,7 @@ private struct BookCard: View {
     let book: Int
     let week: ParshaCalendar.Week
     @Environment(ReadingSettings.self) private var settings
+    @Environment(ChumashSettings.self) private var chumash
     @Environment(ShnayimMikraProgress.self) private var progress
 
     var body: some View {
@@ -232,9 +249,14 @@ private struct BookCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 NavigationLink(value: Route.chumashBook(book)) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(info.title).font(.system(.title3, design: .serif, weight: .semibold))
-                        Spacer()
-                        Text(info.heTitle).font(settings.hebrewFont.font(size: 22))
+                        if chumash.englishNames {
+                            Text(info.title).font(.system(.title3, design: .serif, weight: .semibold))
+                            Spacer()
+                            Text(info.heTitle).font(settings.hebrewFont.font(size: 22))
+                        } else {
+                            Text(info.heTitle).font(settings.hebrewFont.font(size: 24).weight(.semibold))
+                            Spacer()
+                        }
                         Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                     }
                     .contentShape(.rect)
@@ -259,11 +281,13 @@ private struct BookCard: View {
                     .font(settings.hebrewFont.font(size: 17))
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                Text(parsha.title)
-                    .font(.caption2)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .foregroundStyle(current ? Color.white.opacity(0.85) : Color.secondary)
+                if chumash.englishNames {
+                    Text(parsha.title)
+                        .font(.caption2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .foregroundStyle(current ? Color.white.opacity(0.85) : Color.secondary)
+                }
             }
             .padding(.vertical, 8)
             .padding(.horizontal, 4)
@@ -285,6 +309,26 @@ private struct BookCard: View {
         .buttonStyle(.plain)
         .accessibilityLabel("\(parsha.title), \(parsha.range.description)")
         .accessibilityValue(done ? "Read" : current ? "This week" : "")
+    }
+}
+
+/// A sefer's section heading: its Hebrew name, or English with the Hebrew beside it.
+struct BookHeading: View {
+    let book: Int
+    @Environment(ReadingSettings.self) private var settings
+    @Environment(ChumashSettings.self) private var chumash
+
+    var body: some View {
+        let info = ChumashLibrary.books[book]
+        if chumash.englishNames {
+            SectionHeading(title: info.title, hebrew: info.heTitle)
+        } else {
+            Text(info.heTitle)
+                .font(settings.hebrewFont.font(size: 22).weight(.semibold))
+                .foregroundStyle(.primary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 4)
+        }
     }
 }
 

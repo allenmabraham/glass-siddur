@@ -61,7 +61,7 @@ struct ChumashReaderView: View {
         }
         .background(Backdrop(style: .reader))
         .simultaneousGesture(pinchToZoom)
-        .navigationTitle(passage.title)
+        .navigationTitle(chumash.title(of: passage))
         .navigationSubtitle(chumash.mode.title(for: passage))
         .inlineTitle()
         .hidesTabBar()
@@ -164,9 +164,11 @@ struct ChumashReaderView: View {
                 }
             } english: {
                 VStack(spacing: 4) {
-                    Text(englishHeading.uppercased())
-                        .font(.system(size: max(11, settings.englishPointSize * 0.72), weight: .semibold))
-                        .tracking(2.2)
+                    if chumash.englishNames {
+                        Text(englishHeading.uppercased())
+                            .font(.system(size: max(11, settings.englishPointSize * 0.72), weight: .semibold))
+                            .tracking(2.2)
+                    }
                     Text(passage.range?.description ?? "")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -460,6 +462,9 @@ struct ChumashControls: View {
                     ForEach(RashiDisplay.allCases) { Text($0.label).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                if chumash.rashi != .off {
+                    Toggle("Rashi script", isOn: $chumash.rashiScript)
+                }
                 if chumash.mode == .study {
                     Toggle("Targum Onkelos", isOn: $chumash.studyShowsOnkelos)
                 }

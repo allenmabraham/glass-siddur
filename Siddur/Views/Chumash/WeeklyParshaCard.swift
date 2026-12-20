@@ -76,9 +76,6 @@ struct WeeklyParshaCard: View {
     private var hebrewTitle: String {
         "פרשת " + parshiyot.map(\.heTitle).joined(separator: "־")
     }
-
-    private var englishTitle: String { parshiyot.map(\.title).joined(separator: "–") }
-
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 12 : 16) {
             HStack(alignment: .firstTextBaseline) {
@@ -87,12 +84,14 @@ struct WeeklyParshaCard: View {
                     .textCase(.uppercase)
                     .tracking(1)
                     .foregroundStyle(.white.opacity(0.85))
-                Spacer()
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                Spacer(minLength: 8)
                 Text("שנים מקרא ואחד תרגום")
                     .font(settings.hebrewFont.font(size: 14))
                     .foregroundStyle(.white.opacity(0.8))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.6)
             }
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -101,8 +100,10 @@ struct WeeklyParshaCard: View {
                         .environment(\.layoutDirection, .rightToLeft)
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
-                    Text(englishTitle)
-                        .font(.system(compact ? .title3 : .title2, design: .serif, weight: .semibold))
+                    if chumash.englishNames {
+                        Text(chumash.name(ofParshiyot: week.parshiyot))
+                            .font(.system(compact ? .title3 : .title2, design: .serif, weight: .semibold))
+                    }
                     Text(parshiyot.map(\.range.description).joined(separator: " · "))
                         .font(.footnote)
                         .foregroundStyle(.white.opacity(0.8))

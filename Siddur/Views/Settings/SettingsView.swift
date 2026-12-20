@@ -44,6 +44,11 @@ struct SettingsView: View {
                     Picker("Appearance", selection: $settings.theme) {
                         ForEach(ReaderTheme.allCases) { Text($0.label).tag($0) }
                     }
+                    NavigationLink {
+                        HebrewTypefaceList()
+                    } label: {
+                        LabeledContent("Hebrew typeface", value: settings.hebrewFont.displayName)
+                    }
                     Toggle("Keep screen awake while reading", isOn: $settings.keepScreenAwake)
                 } header: {
                     Text("Reading")
@@ -84,9 +89,14 @@ struct SettingsView: View {
                     Picker("Reading structure", selection: $chumash.mode) {
                         ForEach(ShnayimMikraMode.allCases) { Text($0.title).tag($0) }
                     }
+                    Picker("Parsha names", selection: $chumash.englishNames) {
+                        Text("עברית").tag(false)
+                        Text("English").tag(true)
+                    }
                     Picker("Rashi", selection: $chumash.rashi) {
                         ForEach(RashiDisplay.allCases) { Text($0.label).tag($0) }
                     }
+                    Toggle("Rashi in Rashi script", isOn: $chumash.rashiScript)
                 } header: {
                     Text("Torah reading")
                 } footer: {
@@ -113,7 +123,7 @@ struct SettingsView: View {
                     LabeledContent("Translation", value: "Based on the Metsudah linear siddur, Avrohom Davis")
                     LabeledContent("Mikra", value: "Miqra according to the Masorah (CC BY-SA)")
                     LabeledContent("Onkelos, Rashi, Chumash English", value: "Metsudah Publications, 2009 (CC BY, CC BY-NC)")
-                    LabeledContent("Hebrew fonts", value: "Frank Ruhl Libre, David Libre, Noto Serif Hebrew (OFL)")
+                    LabeledContent("Hebrew fonts", value: "Ezra SIL, Noto Serif Hebrew, Noto Rashi Hebrew, Cardo, Frank Ruhl Libre, David Libre (OFL)")
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
                 }
             }
@@ -128,6 +138,66 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
+}
+
+/// Every Hebrew face set in a pasuk with its ta'amim, those that carry them all first.
+struct HebrewTypefaceList: View {
+    @Environment(ReadingSettings.self) private var settings
+
+    private let sample = "בְּרֵאשִׁ֖ית בָּרָ֣א אֱלֹהִ֑ים אֵ֥ת הַשָּׁמַ֖יִם"
+
+    var body: some View {
+        List {
+            Section {
+                rows(FontCatalog.hebrew.filter(\.hasCantillation))
+            } header: {
+                Text("Nikud and ta'amim")
+            } footer: {
+                Text("These faces place every vowel and cantillation mark themselves, so the Torah and the siddur read cleanly.")
+            }
+            Section {
+                rows(FontCatalog.hebrew.filter { !$0.hasCantillation })
+            } header: {
+                Text("Nikud only")
+            } footer: {
+                Text("These faces have no cantillation marks. With ta'amim shown, the marks are borrowed from another font and may sit unevenly.")
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Backdrop(style: .home))
+        .navigationTitle("Hebrew typeface")
+        .inlineTitle()
+    }
+
+    private func rows(_ choices: [FontChoice]) -> some View {
+        ForEach(choices) { choice in
+            Button {
+                withAnimation(.snappy) { settings.hebrewFontID = choice.id }
+            } label: {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: sample)
+                            .font(choice.font(size: 24))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .environment(\.layoutDirection, .rightToLeft)
+                        Text(choice.note.map { "\(choice.displayName) · \($0)" } ?? choice.displayName)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Image(systemName: "checkmark")
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color.brand)
+                        .opacity(settings.hebrewFontID == choice.id ? 1 : 0)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(choice.displayName)
+            .accessibilityAddTraits(settings.hebrewFontID == choice.id ? .isSelected : [])
         }
     }
 }

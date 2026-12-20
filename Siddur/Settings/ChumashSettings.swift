@@ -26,6 +26,10 @@ final class ChumashSettings {
     var studyShowsOnkelos: Bool { didSet { save("chumash.studyShowsOnkelos", studyShowsOnkelos) } }
     /// Read the weekly parsha on the Israel schedule rather than the Diaspora's.
     var israelSchedule: Bool { didSet { save("chumash.israelSchedule", israelSchedule) } }
+    /// Title parshiyot and sefarim in English ("Vayechi", "Genesis") rather than Hebrew.
+    var englishNames: Bool { didSet { save("chumash.englishNames", englishNames) } }
+    /// Set Rashi's Hebrew in Rashi script, as a printed Chumash does, rather than the Hebrew typeface.
+    var rashiScript: Bool { didSet { save("chumash.rashiScript", rashiScript) } }
 
     private let defaults: UserDefaults
 
@@ -35,9 +39,33 @@ final class ChumashSettings {
         rashi = RashiDisplay(rawValue: defaults.string(forKey: "chumash.rashi") ?? "") ?? .collapsed
         studyShowsOnkelos = defaults.object(forKey: "chumash.studyShowsOnkelos") as? Bool ?? true
         israelSchedule = defaults.object(forKey: "chumash.israelSchedule") as? Bool ?? false
+        englishNames = defaults.object(forKey: "chumash.englishNames") as? Bool ?? false
+        rashiScript = defaults.object(forKey: "chumash.rashiScript") as? Bool ?? false
     }
 
     var calendar: ParshaCalendar { ParshaCalendar(israel: israelSchedule) }
+
+    // MARK: - Names
+
+    func name(of parsha: Parsha) -> String { englishNames ? parsha.title : parsha.heTitle }
+
+    /// A week's parshiyot, joined as a luach prints them: "ויקהל־פקודי", "Vayakhel–Pekudei".
+    func name(ofParshiyot numbers: [Int]) -> String {
+        numbers.compactMap(ChumashLibrary.parsha).map(name(of:)).joined(separator: englishNames ? "–" : "־")
+    }
+
+    func name(ofBook book: Int) -> String {
+        guard let info = ChumashLibrary.books[safe: book] else { return "" }
+        return englishNames ? info.title : info.heTitle
+    }
+
+    /// "ויחי" or "Vayechi"; "בראשית פרק לב" or "Genesis 32".
+    func title(of passage: ChumashPassage) -> String {
+        switch passage {
+        case .parsha(let number): ChumashLibrary.parsha(number).map(name(of:)) ?? ""
+        case .chapter: englishNames ? passage.title : passage.heTitle
+        }
+    }
 
     /// This week's reading, the Hebrew day turning at an approximate sunset.
     func currentWeek(now: Date = .now) -> ParshaCalendar.Week {

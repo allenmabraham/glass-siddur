@@ -193,7 +193,7 @@ struct ChumashVerseView: View {
                 ForEach(Array(comments.enumerated()), id: \.offset) { _, comment in
                     Group {
                         if hebrew {
-                            StyledText.hebrew(comment, settings: settings, scale: 0.8)
+                            StyledText.hebrew(comment, settings: settings, scale: 0.8, face: chumash.rashiScript ? FontCatalog.rashiScript : nil)
                                 .lineSpacing(settings.hebrewLineSpacing * 0.8)
                         } else {
                             StyledText.english(comment, settings: settings, scale: 0.86)
@@ -272,6 +272,7 @@ struct AliyahHeadingView: View {
     /// Name the parsha too, when reading by perek across a parsha boundary.
     var showsParsha = false
     @Environment(ReadingSettings.self) private var settings
+    @Environment(ChumashSettings.self) private var chumash
     @Environment(ShnayimMikraProgress.self) private var progress
     let cycle: Int
 
@@ -293,7 +294,7 @@ struct AliyahHeadingView: View {
                 Rule()
             }
         } english: {
-            Text("\(Aliyah.englishName(segment.aliyah)) aliyah\(showsParsha ? " · \(parsha?.title ?? "")" : "") · \(segment.range.description)".uppercased())
+            Text("\(Aliyah.englishName(segment.aliyah)) aliyah\(showsParsha && chumash.englishNames ? " · \(parsha?.title ?? "")" : "") · \(segment.range.description)".uppercased())
                 .font(.system(size: max(10, settings.englishPointSize * 0.62), weight: .semibold))
                 .tracking(1.6)
                 .foregroundStyle(.secondary)

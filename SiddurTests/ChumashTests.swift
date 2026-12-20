@@ -1,3 +1,4 @@
+import CoreText
 import Foundation
 import Testing
 @testable import Siddur
@@ -294,6 +295,73 @@ struct ChumashTests {
         let reloaded = ChumashSettings(defaults: defaults)
         #expect(reloaded.mode == .aliyah && reloaded.rashi == .inline && reloaded.israelSchedule && !reloaded.studyShowsOnkelos)
         #expect(reloaded.calendar.israel)
+    }
+
+    @MainActor
+    @Test("Parsha and sefer names are Hebrew unless English is chosen")
+    func names() throws {
+        let suite = "chumash-names-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = ChumashSettings(defaults: defaults)
+        let vayechi = try #require(ChumashLibrary.parsha(11))
+        #expect(!settings.englishNames && !settings.rashiScript)
+        #expect(settings.name(of: vayechi) == "ויחי")
+        #expect(settings.name(ofParshiyot: [21, 22]) == "ויקהל־פקודי")
+        #expect(settings.name(ofBook: 0) == "בראשית")
+        #expect(settings.title(of: .parsha(11)) == "ויחי")
+        #expect(settings.title(of: .chapter(book: 0, chapter: 32)) == "בראשית פרק לב")
+
+        settings.englishNames = true; settings.rashiScript = true
+        let reloaded = ChumashSettings(defaults: defaults)
+        #expect(reloaded.englishNames && reloaded.rashiScript)
+        #expect(reloaded.name(of: vayechi) == vayechi.title)
+        #expect(reloaded.name(ofParshiyot: [21, 22]) == "\(ChumashLibrary.parsha(21)!.title)–\(ChumashLibrary.parsha(22)!.title)")
+        #expect(reloaded.name(ofBook: 0) == "Genesis")
+        #expect(reloaded.title(of: .chapter(book: 0, chapter: 32)) == "Genesis 32")
+    }
+
+    // MARK: - Typefaces
+
+    /// A face marked as carrying ta'amim must draw every mark itself; otherwise iOS borrows
+    /// the glyphs from another font and they collide with the letters.
+    @Test("Hebrew faces carry the nikud and ta'amim they claim, and the default has both")
+    func typefaceCoverage() throws {
+        let marks = Array(0x0591...0x05AF) + Array(0x05B0...0x05BD) + [0x05BF, 0x05C1, 0x05C2, 0x05C7]
+        func covers(_ choice: FontChoice) -> Bool {
+            switch choice.kind {
+            case .named(let postScript):
+                return coversFont(postScript)
+            case .system:
+                // SF has no Hebrew of its own; the text system cascades to the system Hebrew face.
+                let system = CTFontCreateUIFontForLanguage(.system, 20, nil)!
+                return coversMarks(CTFontCreateForString(system, "א" as CFString, CFRange(location: 0, length: 1)))
+            }
+        }
+        func coversFont(_ name: String) -> Bool {
+            let font = CTFontCreateWithName(name as CFString, 20, nil)
+            #expect(CTFontCopyPostScriptName(font) as String == name, "\(name) is not installed")
+            return coversMarks(font)
+        }
+        func coversMarks(_ font: CTFont) -> Bool {
+            marks.allSatisfy { scalar in
+                var unit = UniChar(scalar)
+                var glyph = CGGlyph(0)
+                return CTFontGetGlyphsForCharacters(font, &unit, &glyph, 1) && glyph != 0
+            }
+        }
+        #expect(FontCatalog.hebrew.first?.id == "he.ezra")
+        for choice in FontCatalog.hebrew {
+            if choice.hasCantillation {
+                #expect(covers(choice), "\(choice.displayName) is missing marks")
+                if let bold = choice.boldName {
+                    #expect(coversFont(bold), "\(choice.displayName)'s bold is missing marks")
+                }
+            }
+        }
+        #expect(!covers(FontCatalog.hebrew(id: "he.frank")))
+        #expect(covers(FontCatalog.rashiScript))
+        #expect(FontCatalog.hebrew.contains { $0.id == "he.cardo" })
     }
 
     // MARK: - Numerals

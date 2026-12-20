@@ -49,8 +49,8 @@ struct ChumashBookView: View {
         .scrollContentBackground(.hidden)
         .softScrollEdges()
         .background(Backdrop(style: .home))
-        .navigationTitle(info?.title ?? "")
-        .navigationSubtitle(info?.heTitle ?? "")
+        .navigationTitle(chumash.name(ofBook: book))
+        .navigationSubtitle(chumash.englishNames ? info?.heTitle ?? "" : "")
         .inlineTitle()
     }
 }
@@ -95,7 +95,7 @@ struct ParshaView: View {
             }
             .softScrollEdges()
             .background(Backdrop(style: .home))
-            .navigationTitle(info.title)
+            .navigationTitle(chumash.name(of: info))
             .navigationSubtitle(info.range.description)
             .inlineTitle()
         } else {
@@ -128,10 +128,12 @@ struct ParshaView: View {
                         .layoutPriority(1)
                     Rule()
                 }
-                Text("PARASHAT \(info.title.uppercased())")
-                    .font(.caption.weight(.semibold))
-                    .tracking(2.2)
-                    .foregroundStyle(.secondary)
+                if chumash.englishNames {
+                    Text("PARASHAT \(info.title.uppercased())")
+                        .font(.caption.weight(.semibold))
+                        .tracking(2.2)
+                        .foregroundStyle(.secondary)
+                }
                 Text("\(info.range.description) · \(info.range.hebrewDescription)")
                     .font(.footnote)
                     .foregroundStyle(.secondary)

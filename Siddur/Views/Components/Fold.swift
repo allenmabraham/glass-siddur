@@ -34,8 +34,8 @@ struct FoldRegion: Equatable {
 }
 
 extension GeometryProxy {
-    /// A fully opened book still has a spine. iOS reports it as an inactive,
-    /// zero-width division; querying only active regions loses it at 180°.
+    /// At 180° the division is inactive. Preserve its reported frame even
+    /// when the system reserves a nonzero gutter on the flat display.
     var foldRegions: [FoldRegion] {
         #if canImport(SwiftUICore, _version: 8.0.85)
         if #available(iOS 27.1, macOS 27.1, *) {

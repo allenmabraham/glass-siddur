@@ -44,8 +44,10 @@ struct PrayerBlockView: View {
                         .foregroundStyle(.secondary)
                 } else {
                     VStack(spacing: settings.hebrewPointSize * 0.9) {
-                        ForEach(text.paragraphs) { paragraph in
-                            ParagraphRow(paragraph: paragraph, nusach: nusach, rowID: "\(block.id)#\(paragraph.index)", selection: $selection)
+                        ForEach(text.paragraphs.enumerated(), id: \.element.id) { offset, paragraph in
+                            ParagraphRow(paragraph: paragraph, nusach: nusach,
+                                         rowID: "\(block.id)#\(paragraph.index)", selection: $selection,
+                                         startsHebrewOnlyPassage: text.startsHebrewOnlyPassage(at: offset))
                         }
                     }
                 }

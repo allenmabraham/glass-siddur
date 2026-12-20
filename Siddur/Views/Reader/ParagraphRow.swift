@@ -11,16 +11,19 @@ struct ParagraphRow: View {
     let nusach: Nusach
     var rowID: String = ""
     @Binding var selection: String?
+    let startsHebrewOnlyPassage: Bool
     @Environment(ReadingSettings.self) private var settings
     @Environment(DeviceContext.self) private var device
     @Environment(\.readerWidth) private var availableWidth
     @Environment(\.readerSpread) private var spread
 
-    init(paragraph: PrayerParagraph, nusach: Nusach, rowID: String = "", selection: Binding<String?> = .constant(nil)) {
+    init(paragraph: PrayerParagraph, nusach: Nusach, rowID: String = "",
+         selection: Binding<String?> = .constant(nil), startsHebrewOnlyPassage: Bool = false) {
         self.paragraph = paragraph
         self.nusach = nusach
         self.rowID = rowID
         self._selection = selection
+        self.startsHebrewOnlyPassage = startsHebrewOnlyPassage
     }
 
     private var mode: LanguageMode {
@@ -149,6 +152,11 @@ struct ParagraphRow: View {
                 .multilineTextAlignment(isInstruction ? .center : .leading)
                 .frame(maxWidth: .infinity, alignment: isInstruction ? .center : .leading)
                 .environment(\.layoutDirection, .leftToRight)
+        } else if spread != nil && startsHebrewOnlyPassage {
+            Label("No English translation for this passage.", systemImage: "info.circle")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             Color.clear.frame(height: 1)
         }

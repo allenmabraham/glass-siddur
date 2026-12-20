@@ -38,6 +38,17 @@ struct SiddurTests {
         #expect(totalTexts >= 800)
     }
 
+    @Test("The reader marks the start of a gap without hiding subsequent translations")
+    func translationGaps() throws {
+        let prefix = "Siddur Ashkenaz, Weekday, Shacharit, Preparatory Prayers"
+        let tefillin = try #require(BundledTexts.leaf(for: "\(prefix), Tefillin"))
+        #expect(tefillin.paragraphs.indices.filter { tefillin.startsHebrewOnlyPassage(at: $0) } == [0])
+        #expect(tefillin.paragraphs.dropFirst().allSatisfy(\.hasEnglish))
+
+        let tallit = try #require(BundledTexts.leaf(for: "Siddur Ashkenaz, Shabbat, Shacharit, Preparatory Prayers, Tallit"))
+        #expect(tallit.paragraphs.indices.filter { tallit.startsHebrewOnlyPassage(at: $0) } == [0])
+    }
+
     @Test("HTMLText parses formatting, entities, line breaks, and drops footnotes")
     func htmlParsing() {
         let html = "<b>מוֹדֶה אֲנִי</b><br><i>italic</i> &mdash; <small>rubric</small><sup class=\"footnote-marker\">1</sup><i class=\"footnote\">hidden note</i>"
@@ -103,6 +114,11 @@ struct SiddurTests {
         let cover = CGSize(width: 466, height: 678)
         let book = ReadingArrangement.spread(SpreadPages(left: 435.5, gutter: 40, right: 435.5))
         #expect(ReadingArrangement.resolve(size: inner, folds: [spine], inset: 20) == book)
+        // Measured on Duo 24B91016s with the trailing system bar.
+        let safeArea = CGSize(width: 867, height: 635)
+        let inactive = FoldRegion(axis: .vertical, frame: CGRect(x: 455.5, y: 0, width: 40, height: 669), isActive: false)
+        #expect(ReadingArrangement.resolve(size: safeArea, folds: [inactive], inset: 20)
+                == .spread(SpreadPages(left: 415.5, gutter: 80, right: 331.5)))
         #expect(ReadingArrangement.resolve(size: inner, folds: [], inset: 20) == .page)
         #expect(ReadingArrangement.resolve(size: cover, folds: [], inset: 20) == .page)
         #expect(ReadingArrangement.resolve(size: cover, folds: [flat], inset: 20) == .page)

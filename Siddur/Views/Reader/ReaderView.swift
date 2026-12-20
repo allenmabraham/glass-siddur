@@ -143,7 +143,7 @@ struct ReaderView: View {
                 .onChange(of: jumpTarget) { _, target in
                     guard let target else { return }
                     jumpTarget = nil
-                    jump(to: target, proxy: proxy)
+                    jump(to: target)
                 }
                 .onAppear {
                     layout.scrollToContentY = { y in
@@ -198,6 +198,9 @@ struct ReaderView: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, top in
             layout.scrolled(readableTop: top)
         }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom } action: { _, height in
+            layout.viewportHeight = height
+        }
         .onScrollPhaseChange { _, phase in
             layout.isScrolling = phase.isScrolling
             if phase == .idle {
@@ -211,27 +214,24 @@ struct ReaderView: View {
 
     /// Scrolls to a prayer's heading and keeps correcting until it is measured there.
     ///
-    /// The first scroll lands by estimated heights; the prayers around the target are
-    /// then laid out for real and usually move it. `position` carries the target's id,
-    /// so SwiftUI re-anchors to it, not to the prayer the reader had scrolled to before.
-    private func jump(to id: String, proxy: ScrollViewProxy) {
+    /// The first scroll lands by estimated heights, which can be thousands of points off
+    /// across prayers not yet laid out, and SwiftUI refines neither `ScrollPosition` nor
+    /// `ScrollViewReader` reliably from there. The corrections use measured frames only.
+    private func jump(to id: String) {
         jumpTask?.cancel()
         layout.unpin()
         activePrayer = id
         withoutAnimation { position.scrollTo(id: id, anchor: .top) }
         jumpTask = Task { @MainActor in
             var previous: CGFloat?
-            for _ in 0..<15 {
-                try? await Task.sleep(for: .milliseconds(60))
+            for _ in 0..<40 {
+                try? await Task.sleep(for: .milliseconds(50))
                 if Task.isCancelled { return }
-                if let offset = layout.offset(of: id) {
-                    // At the top, or as close as the end of the service allows.
-                    if abs(offset) < 1 || previous.map({ abs($0 - offset) < 0.5 }) == true { break }
-                    previous = offset
-                } else {
-                    previous = nil
-                }
-                withoutAnimation { proxy.scrollTo(id, anchor: .top) }
+                guard let stop = layout.nextStop(toward: id) else { break }
+                // As close as the end of the service allows.
+                if let previous, abs(previous - layout.readableTop) < 0.5 { break }
+                previous = layout.readableTop
+                layout.scrollToContentY?(stop)
             }
             layout.landed(on: id)
             jumpTask = nil

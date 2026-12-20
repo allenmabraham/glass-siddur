@@ -29,6 +29,8 @@ final class ReaderLayout {
     private(set) var anchor: ReadingAnchor?
     /// While true, relayout is happening underneath the reader: keep `anchor` where it is.
     private(set) var isPinned = false
+    /// Height of the readable region.
+    var viewportHeight: CGFloat = 600
     /// True while a finger or momentum moves the page.
     var isScrolling = false
 
@@ -78,6 +80,21 @@ final class ReaderLayout {
     func offset(of id: String) -> CGFloat? {
         guard onScreen.contains(id) else { return nil }
         return measured[id].map { $0.minY - readableTop }
+    }
+
+    /// The next content y to scroll to on the way to a prayer's heading, from measured
+    /// frames only; nil once the heading is at the top. Until the prayer is laid out,
+    /// this steps from the prayers on screen toward it, which lays out the ones between.
+    func nextStop(toward id: String) -> CGFloat? {
+        if onScreen.contains(id), let frame = measured[id] {
+            return abs(frame.minY - readableTop) < 1 ? nil : frame.minY
+        }
+        guard let target = order.firstIndex(of: id) else { return nil }
+        let laidOut = order.indices.filter { onScreen.contains(order[$0]) && measured[order[$0]] != nil }
+        guard let first = laidOut.first, let last = laidOut.last,
+              let firstFrame = measured[order[first]], let lastFrame = measured[order[last]] else { return nil }
+        if target > last { return lastFrame.maxY }
+        return max(0, firstFrame.minY - viewportHeight)
     }
 
     /// The prayer at the top of the readable region.

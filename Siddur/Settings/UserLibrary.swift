@@ -9,6 +9,26 @@ struct Bookmark: Codable, Hashable, Identifiable, Sendable {
     let heTitle: String
     let created: Date
     var id: String { "\(nusach.rawValue)|\(nodeID)" }
+
+    init(nusach: Nusach, nodeID: String, title: String, heTitle: String, created: Date) {
+        self.nusach = nusach
+        self.nodeID = nodeID
+        self.title = DisplayTitle.english(title)
+        self.heTitle = DisplayTitle.hebrew(heTitle)
+        self.created = created
+    }
+
+    private enum CodingKeys: String, CodingKey { case nusach, nodeID, title, heTitle, created }
+
+    /// Bookmarks saved before titles were cleaned up show the clean title too.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(nusach: try c.decode(Nusach.self, forKey: .nusach),
+                  nodeID: try c.decode(String.self, forKey: .nodeID),
+                  title: try c.decode(String.self, forKey: .title),
+                  heTitle: try c.decode(String.self, forKey: .heTitle),
+                  created: try c.decode(Date.self, forKey: .created))
+    }
 }
 
 /// Bookmarks and the "continue reading" pointer. Persisted in UserDefaults.

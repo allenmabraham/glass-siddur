@@ -16,6 +16,29 @@ struct SiddurNode: Codable, Identifiable, Hashable, Sendable {
 
     var isLeaf: Bool { children == nil }
 
+    init(id: String, title: String, heTitle: String, ref: String, heRef: String, children: [SiddurNode]?, depth: Int?) {
+        self.id = id
+        self.title = DisplayTitle.english(title)
+        self.heTitle = DisplayTitle.hebrew(heTitle)
+        self.ref = ref
+        self.heRef = heRef
+        self.children = children
+        self.depth = depth
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, title, heTitle, ref, heRef, children, depth }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(id: try c.decode(String.self, forKey: .id),
+                  title: try c.decode(String.self, forKey: .title),
+                  heTitle: try c.decode(String.self, forKey: .heTitle),
+                  ref: try c.decode(String.self, forKey: .ref),
+                  heRef: try c.decode(String.self, forKey: .heRef),
+                  children: try c.decodeIfPresent([SiddurNode].self, forKey: .children),
+                  depth: try c.decodeIfPresent(Int.self, forKey: .depth))
+    }
+
     /// Every leaf under this node in reading order (or the node itself if it is a leaf).
     var leaves: [SiddurNode] {
         guard let children else { return [self] }
@@ -58,5 +81,20 @@ struct SiddurNode: Codable, Identifiable, Hashable, Sendable {
 
     static func normalize(_ s: String) -> String {
         s.lowercased().filter { !$0.isWhitespace && $0 != "'" && $0 != "’" }
+    }
+}
+
+/// Titles as the app shows them. Sefaria's index spells the afternoon service both
+/// "Minchah" and "Mincha" and carries editorial marks such as "(**)" in a few Hebrew
+/// titles; refs keep Sefaria's spelling, since they are lookup keys.
+enum DisplayTitle {
+    static func english(_ title: String) -> String {
+        title.replacing(/\bMinchah\b/, with: "Mincha")
+    }
+
+    static func hebrew(_ title: String) -> String {
+        title.replacing(/\s*\(\s*\*+\s*\)/, with: "")
+            .replacing(/\*+/, with: "")
+            .trimmingCharacters(in: .whitespaces)
     }
 }

@@ -16,7 +16,7 @@ struct TypographySheet: View {
                 VStack(spacing: 22) {
                     preview
                     sizeControls
-                    fontPicker(title: "Hebrew typeface", sample: "אבג", choices: FontCatalog.hebrew, selection: $settings.hebrewFontID)
+                    fontPicker(title: "Hebrew typeface", sample: "בָּרָ֣א", choices: FontCatalog.hebrew, selection: $settings.hebrewFontID)
                     fontPicker(title: "English typeface", sample: "Aa", choices: FontCatalog.english, selection: $settings.englishFontID)
                     layoutControls
                     hebrewControls

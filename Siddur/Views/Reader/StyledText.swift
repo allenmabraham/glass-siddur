@@ -5,19 +5,24 @@ import SwiftUI
 /// the conventions of a traditional printed siddur.
 @MainActor
 enum StyledText {
-    /// `scale` sets secondary texts (Targum, commentary) smaller than the body, as a printed Chumash does.
-    static func hebrew(_ html: String, settings: ReadingSettings, scale: CGFloat = 1) -> Text {
+    /// `scale` sets secondary texts (Targum, commentary) smaller than the body, as a printed Chumash does;
+    /// `face` overrides the chosen Hebrew font, e.g. Rashi script for Rashi.
+    static func hebrew(_ html: String, settings: ReadingSettings, scale: CGFloat = 1, face: FontChoice? = nil) -> Text {
         let runs = HTMLText.runs(from: html).map { run -> StyledRun in
             var r = run
             r.text = HebrewText.strip(run.text, vowels: !settings.showVowels, cantillation: !settings.showCantillation)
             return r
         }
         let size = settings.hebrewPointSize * scale
+        let face = face ?? settings.hebrewFont
+        // A commentary in Rashi script sets its opening words in bold square letters, as printed.
+        let square = settings.hebrewFont
+        let boldInSquare = face.id == FontCatalog.rashiScript.id
         return build(runs,
-                     body: settings.hebrewFont.font(size: size),
-                     small: settings.hebrewFont.font(size: size * 0.78),
-                     bold: settings.hebrewFont.boldFont(size: size),
-                     boldSmall: settings.hebrewFont.boldFont(size: size * 0.78))
+                     body: face.font(size: size),
+                     small: face.font(size: size * 0.78),
+                     bold: boldInSquare ? square.boldFont(size: size) ?? square.font(size: size).bold() : face.boldFont(size: size),
+                     boldSmall: boldInSquare ? square.boldFont(size: size * 0.78) ?? square.font(size: size * 0.78).bold() : face.boldFont(size: size * 0.78))
     }
 
     static func english(_ html: String, settings: ReadingSettings, scale: CGFloat = 1) -> Text {

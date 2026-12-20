@@ -35,6 +35,9 @@ targets:
           - DavidLibre-Medium.ttf
           - DavidLibre-Bold.ttf
           - NotoSerifHebrew.ttf
+          - EzraSIL.ttf
+          - Cardo-Regular.ttf
+          - NotoRashiHebrew.ttf
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
     settings:

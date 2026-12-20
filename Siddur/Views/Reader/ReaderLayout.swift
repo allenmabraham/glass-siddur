@@ -47,7 +47,7 @@ final class ReaderLayout {
 
     func scrolled(readableTop top: CGFloat) {
         readableTop = top
-        if isScrolling && !isPinned { anchor = readingAnchor() }
+        if isPinned && !isScrolling { restore() } else if isScrolling && !isPinned { anchor = readingAnchor() }
     }
 
     func scrollingEnded() {
@@ -55,10 +55,12 @@ final class ReaderLayout {
         if !isPinned { anchor = readingAnchor() }
     }
 
-    /// Holds the reading position through a relayout that is about to happen.
+    /// Holds the reading position through a relayout. A setting change can lay the text
+    /// out again before this is called, so the position is put back at once as well.
     func pin() {
         if anchor == nil { anchor = readingAnchor() }
         isPinned = true
+        restore()
     }
 
     /// Nothing scrolled past yet: relayout below keeps the page at the top by itself.

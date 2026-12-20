@@ -313,6 +313,33 @@ struct QARegressionTests {
         #expect(scrolledTo == [936])
     }
 
+    @Test("A language change laid out before the pin still keeps the prayer at the top")
+    @MainActor
+    func relayoutBeforePin() {
+        let layout = ReaderLayout()
+        var scrolledTo: [CGFloat] = []
+        layout.scrollToContentY = { scrolledTo.append($0) }
+        layout.order = ["a", "b"]
+        layout.record("a", frame: CGRect(x: 0, y: 8, width: 300, height: 4000))
+        layout.record("b", frame: CGRect(x: 0, y: 4036, width: 300, height: 800))
+        layout.appeared("a"); layout.appeared("b")
+        layout.scrolled(readableTop: 4036)
+        layout.landed(on: "b")
+
+        // The new layout reports first, then the change pins.
+        layout.record("b", frame: CGRect(x: 0, y: 3500, width: 300, height: 1600))
+        layout.pin()
+        #expect(scrolledTo == [3500])
+        layout.scrolled(readableTop: 3500)
+
+        // The scroll view moves the page underneath without the prayer moving.
+        layout.scrolled(readableTop: 3000)
+        #expect(scrolledTo == [3500, 3500])
+        layout.scrolled(readableTop: 3500)
+        #expect(scrolledTo == [3500, 3500])
+        layout.unpin()
+    }
+
     @Test("The text preview grows with the text up to a cap")
     func typographyPreviewCap() {
         #expect(TypographySheet.previewHeight(natural: 0) == 1)

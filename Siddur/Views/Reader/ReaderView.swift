@@ -253,6 +253,17 @@ struct ReaderView: View {
     /// The page opposite the text on an open Duo, or the flat half on a table:
     /// the contents of this section, and the reading controls within thumb's reach.
     private var facingPage: some View {
+        ScrollViewReader { proxy in
+            contents
+                .onAppear { if let activePrayer { proxy.scrollTo(activePrayer, anchor: .center) } }
+                .onChange(of: activePrayer) { _, id in
+                    guard let id else { return }
+                    withAnimation { proxy.scrollTo(id, anchor: .center) }
+                }
+        }
+    }
+
+    private var contents: some View {
         List {
             Section {
                 if nusach.hasEnglish {
@@ -276,6 +287,7 @@ struct ReaderView: View {
                             .foregroundStyle(active ? Color.brand : .primary)
                         }
                         .accessibilityAddTraits(active ? .isSelected : [])
+                        .id(block.id)
                     }
                 } header: {
                     SectionHeading(title: "Contents", hebrew: "תוכן")

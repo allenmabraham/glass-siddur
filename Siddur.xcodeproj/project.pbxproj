@@ -45,6 +45,7 @@
 		A7287E3897C16402507E1E04 /* Nusach.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83148472780DA38737C89DC9 /* Nusach.swift */; };
 		B7074F9061ED168B59C48170 /* DavidLibre-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 54AB2B59C4356F762FB5477D /* DavidLibre-Bold.ttf */; };
 		C3C7E753AC315B4A8B55B759 /* FontCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 229825A1438F27DF7AB53123 /* FontCatalog.swift */; };
+		C41AB281085E501817ED9CB1 /* PrayerSky.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47527DD461496827F6DA6ECC /* PrayerSky.swift */; };
 		CD38CF0E6EA9A38615838F05 /* Backdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79F7C7D26EF6B119CA2188A8 /* Backdrop.swift */; };
 		CF604362656A18E35FEA0EF2 /* HTMLText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E116653251607A6DC888B35B /* HTMLText.swift */; };
 		D2125FA32FC7B19A7916EEFB /* BundledTexts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D7A0F8B81C24D8F50CF2D66 /* BundledTexts.swift */; };
@@ -96,6 +97,7 @@
 		41A0C55C06E3FE8D873F2C38 /* ari.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = ari.json; sourceTree = "<group>"; };
 		41D94C1F4E49BBB4B5E118B9 /* PrayerText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerText.swift; sourceTree = "<group>"; };
 		4728592347F88DAE6C31A02F /* GeometryProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeometryProbe.swift; sourceTree = "<group>"; };
+		47527DD461496827F6DA6ECC /* PrayerSky.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerSky.swift; sourceTree = "<group>"; };
 		477C7D65539C9685D2FAE9AE /* sefard-texts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "sefard-texts.json"; sourceTree = "<group>"; };
 		489DFDE1AA2E7E7550FB6930 /* SiddurLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiddurLibrary.swift; sourceTree = "<group>"; };
 		54AB2B59C4356F762FB5477D /* DavidLibre-Bold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "DavidLibre-Bold.ttf"; sourceTree = "<group>"; };
@@ -333,6 +335,7 @@
 			isa = PBXGroup;
 			children = (
 				55A437108E5AD6AC22E93A9E /* HomeView.swift */,
+				47527DD461496827F6DA6ECC /* PrayerSky.swift */,
 			);
 			path = Home;
 			sourceTree = "<group>";
@@ -475,6 +478,7 @@
 				594FA15E9800CBEB06F559FB /* ParagraphRow.swift in Sources */,
 				E12B54E88B2DC2BB416D869E /* Platform.swift in Sources */,
 				F569A8D55795C47A5D4B671B /* PrayerBlockView.swift in Sources */,
+				C41AB281085E501817ED9CB1 /* PrayerSky.swift in Sources */,
 				FFAADA07333249449243D588 /* PrayerText.swift in Sources */,
 				A44FCB9074807D652471E165 /* ReaderView.swift in Sources */,
 				EB945F7AE5244FE91A392178 /* ReadingSettings.swift in Sources */,

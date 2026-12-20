@@ -87,12 +87,59 @@ final class SnapshotDriver {
             Scenario(name: "19-settings", wait: 2) { c in c.tab.wrappedValue = .today; self.showSettings = true },
         ]
 
+        let chumash = ChumashSettings.shared
+        let progress = ShnayimMikraProgress.shared
+        let week = chumash.currentWeek()
+        let parsha = week.parshiyot.first ?? 0
+        let chumashScenarios: [Scenario] = [
+            Scenario(name: "c00-today", wait: 2.5) { c in
+                settings.theme = .light; settings.nusach = .ashkenaz; setLanguage(.hebrew)
+                settings.fontScale = 1; settings.showVowels = true; settings.showCantillation = true
+                chumash.mode = .verse; chumash.rashi = .collapsed; chumash.studyShowsOnkelos = true
+                for aliyah in 0..<7 { progress.setComplete(aliyah < 2, parsha: parsha, aliyah: aliyah, cycle: week.cycleYear) }
+                c.tab.wrappedValue = .today; c.todayPath.wrappedValue = []
+            },
+            Scenario(name: "c01-chumash-home", wait: 2) { c in c.tab.wrappedValue = .chumash; c.chumashPath.wrappedValue = [] },
+            Scenario(name: "c02-parsha", wait: 2) { c in c.chumashPath.wrappedValue = [.parsha(parsha)] },
+            Scenario(name: "c03-verse-hebrew", wait: 3) { c in c.chumashPath.wrappedValue = [.parsha(parsha), .chumash(.parsha(parsha), focus: nil)] },
+            Scenario(name: "c04-verse-hebrew-tap", wait: 1.5) { _ in
+                self.selectedRow = ChumashLibrary.parsha(parsha).map { "\($0.range.start.key)m1m2t" }
+            },
+            Scenario(name: "c05-verse-rashi-inline", wait: 1.5) { _ in self.selectedRow = nil; chumash.rashi = .inline },
+            Scenario(name: "c06-verse-bilingual", wait: 1.5) { _ in setLanguage(.bilingual) },
+            Scenario(name: "c07-aliyah-mode", wait: 2) { _ in chumash.rashi = .collapsed; chumash.mode = .aliyah },
+            Scenario(name: "c08-aliyah-second-pass", wait: 2) { _ in self.jumpTarget = "p\(ReadingSegment.anchor(parsha: parsha, aliyah: 0))~2" },
+            Scenario(name: "c09-passage-targum", wait: 2) { _ in chumash.mode = .passage; self.jumpTarget = "pass~t" },
+            Scenario(name: "c10-study-rashi", wait: 2) { _ in chumash.mode = .study; chumash.rashi = .inline; self.jumpTarget = nil },
+            Scenario(name: "c11-jump-third", wait: 2) { _ in chumash.rashi = .collapsed; self.jumpTarget = ReadingSegment.anchor(parsha: parsha, aliyah: 2) },
+            Scenario(name: "c12-dark", wait: 1.5) { _ in settings.theme = .dark },
+            Scenario(name: "c13-sepia-no-nikud", wait: 1.5) { _ in
+                settings.theme = .sepia; settings.showVowels = false; settings.showCantillation = false
+            },
+            Scenario(name: "c14-large-type", wait: 1.5) { _ in
+                settings.theme = .light; settings.showVowels = true; settings.showCantillation = true; settings.fontScale = 1.6
+            },
+            Scenario(name: "c15-typography", wait: 2) { _ in settings.fontScale = 1; self.showTypography = true },
+            Scenario(name: "c16-perek", wait: 3) { c in
+                self.showTypography = false; chumash.mode = .verse; setLanguage(.hebrew)
+                c.chumashPath.wrappedValue = [.chumashBook(0), .chumash(.chapter(book: 0, chapter: 1), focus: nil)]
+            },
+            Scenario(name: "c17-book", wait: 2) { c in c.chumashPath.wrappedValue = [.chumashBook(4)] },
+            Scenario(name: "c18-settings", wait: 2) { c in
+                c.chumashPath.wrappedValue = []; c.tab.wrappedValue = .today; self.showSettings = true
+            },
+            Scenario(name: "c19-done", wait: 0.5) { c in
+                self.showSettings = false; c.tab.wrappedValue = .chumash
+            },
+        ]
+
         try? await Task.sleep(for: .seconds(1.5))
         #if os(macOS)
         NSApp.activate()
         NSApp.windows.first?.makeKeyAndOrderFront(nil)
         #endif
-        for scenario in scenarios {
+        let selected = ProcessInfo.processInfo.environment["SIDDUR_SNAPSHOT_SET"] == "chumash" ? chumashScenarios : scenarios
+        for scenario in selected {
             withAnimation(nil) { scenario.apply(controls) }
             try? await Task.sleep(for: .seconds(scenario.wait))
             #if os(macOS)

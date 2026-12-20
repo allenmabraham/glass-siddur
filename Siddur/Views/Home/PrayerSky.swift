@@ -7,24 +7,20 @@ struct PrayerSky: View {
     @Environment(\.layoutDirection) private var direction
 
     var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            LinearGradient(colors: evening
-                           ? [Color(red: 0.09, green: 0.13, blue: 0.32), .indigo, .orange]
-                           : [Color(red: 0.10, green: 0.30, blue: 0.54), .cyan, .yellow],
-                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 1.17))
-            Image(systemName: evening ? "moon.stars.fill" : "sun.max.fill")
-                .font(.system(size: 36))
-                .foregroundStyle(.white, .yellow)
-                .shadow(color: .yellow.opacity(0.65), radius: 15)
-                .padding(.trailing, 36)
-                .padding(.bottom, 88)
-            skyline
-                .frame(width: 320, height: 100)
-                .scaleEffect(x: direction == .rightToLeft ? -1 : 1)
-            LinearGradient(colors: [.black.opacity(0.48), .black.opacity(0.25), .clear],
-                           startPoint: .leading, endPoint: .trailing)
-        }
-        .accessibilityHidden(true)
+        LinearGradient(colors: evening
+                       ? [Color(red: 0.09, green: 0.13, blue: 0.32), .indigo, .orange]
+                       : [Color(red: 0.10, green: 0.30, blue: 0.54), .blue, .yellow],
+                       startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 1.12))
+            .overlay(alignment: .bottomTrailing) {
+                skyline
+                    .frame(width: 320, height: 100)
+                    .scaleEffect(x: direction == .rightToLeft ? -1 : 1)
+            }
+            .overlay {
+                LinearGradient(colors: [.black.opacity(0.48), .black.opacity(0.28), .clear],
+                               startPoint: .leading, endPoint: .trailing)
+            }
+            .accessibilityHidden(true)
     }
 
     private var skyline: some View {
@@ -34,10 +30,11 @@ struct PrayerSky: View {
             hills.move(to: CGPoint(x: 0, y: 100))
             hills.addCurve(to: CGPoint(x: 320, y: 18), control1: CGPoint(x: 90, y: 8), control2: CGPoint(x: 164, y: 100))
             hills.addLine(to: CGPoint(x: 320, y: 100))
+            hills.closeSubpath()
             context.fill(hills, with: .color(ink.opacity(0.28)))
 
             func house(_ x: CGFloat, _ y: CGFloat, _ width: CGFloat, domed: Bool = false) {
-                let color = GraphicsContext.Shading.color(ink.opacity(0.9))
+                let color = GraphicsContext.Shading.color(ink)
                 if domed {
                     let diameter = width - 6
                     context.fill(Path(ellipseIn: CGRect(x: x + 3, y: y - diameter / 2, width: diameter, height: diameter)), with: color)
@@ -57,9 +54,14 @@ struct PrayerSky: View {
             house(286, 43, 16)
             house(301, 52, 20)
             for x: CGFloat in [130, 139, 207, 277, 310] {
-                let tree = CGRect(x: x, y: 100 - x / 4, width: 7, height: x / 4)
+                let tree = CGRect(x: x, y: 100 - x / 4, width: 7, height: x / 4 + 12)
                 context.fill(Path(ellipseIn: tree), with: .color(ink))
             }
+            var foreground = Path()
+            foreground.move(to: CGPoint(x: 34, y: 100))
+            foreground.addQuadCurve(to: CGPoint(x: 320, y: 78), control: CGPoint(x: 198, y: 96))
+            foreground.addLine(to: CGPoint(x: 320, y: 100))
+            context.fill(foreground, with: .color(ink))
         }
     }
 }

@@ -222,14 +222,23 @@ struct NowCard: View {
                 Text(moment.hebrewDateHebrew).font(settings.hebrewFont.font(size: 19))
             }
             .foregroundStyle(.white.opacity(0.88))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(moment.slot.title)
-                    .font(.system(.largeTitle, design: .serif, weight: .bold))
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(moment.slot.hebrewTitle)
-                    .font(settings.hebrewFont.font(size: 24))
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(moment.slot.title)
+                        .font(.system(.largeTitle, design: .serif, weight: .bold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(moment.slot.hebrewTitle)
+                        .font(settings.hebrewFont.font(size: 24))
+                }
+                .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Image(systemName: evening ? "moon.stars.fill" : "sun.max.fill")
+                    .font(.system(size: 36))
+                    .foregroundStyle(.white, .yellow)
+                    .shadow(color: .yellow.opacity(0.65), radius: 15)
+                    .padding(.trailing, 12)
+                    .accessibilityHidden(true)
             }
-            .accessibilityAddTraits(.isHeader)
             if moment.isRoshChodesh {
                 Label("Rosh Chodesh", systemImage: "moon.circle.fill").font(.subheadline)
             }
@@ -239,7 +248,9 @@ struct NowCard: View {
                         Label("Begin", systemImage: "book.fill")
                             .font(.headline)
                     }
-                    .buttonStyle(.glass)
+                    .buttonStyle(.glassProminent)
+                    .tint(.white)
+                    .foregroundStyle(Color(red: 0.09, green: 0.13, blue: 0.32))
                     .controlSize(.large)
                     .accessibilityLabel("Begin \(moment.slot.title)")
                 }
@@ -253,7 +264,6 @@ struct NowCard: View {
         }
         .padding(20)
         .foregroundStyle(.white)
-        .tint(.white)
         .background { PrayerSky(evening: evening) }
         .clipShape(.rect(cornerRadius: 28, style: .continuous))
     }
@@ -266,7 +276,6 @@ struct NowCard: View {
         case .motzaeiShabbat: "Motza'ei Shabbat"
         }
     }
-
 }
 
 struct ServiceTile: View {

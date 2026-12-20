@@ -37,7 +37,7 @@ struct NusachPicker: View {
             }
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: "books.vertical").foregroundStyle(Color.brand)
+                Image(systemName: "books.vertical")
                 Text(nusach.displayName).fontWeight(.medium)
                 Spacer(minLength: 0)
                 Text(nusach.hebrewName).foregroundStyle(.secondary)
@@ -47,6 +47,7 @@ struct NusachPicker: View {
             .frame(maxWidth: .infinity, minHeight: 32)
         }
         .buttonStyle(.glass)
+        .tint(.primary)
         .accessibilityLabel("Nusach")
         .accessibilityValue(nusach.displayName)
         .sensoryFeedback(.selection, trigger: nusach)

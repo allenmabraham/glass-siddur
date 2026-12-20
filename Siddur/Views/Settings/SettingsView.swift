@@ -5,10 +5,12 @@ struct SettingsView: View {
     @Environment(ReadingSettings.self) private var settings
     @Environment(LocationService.self) private var location
     @Environment(DeviceContext.self) private var device
+    @Environment(ChumashSettings.self) private var chumash
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         @Bindable var settings = settings
+        @Bindable var chumash = chumash
         NavigationStack {
             Form {
                 Section("Nusach") {
@@ -75,14 +77,32 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Picker("Weekly parsha", selection: $chumash.israelSchedule) {
+                        Text("Diaspora").tag(false)
+                        Text("Israel").tag(true)
+                    }
+                    Picker("Reading structure", selection: $chumash.mode) {
+                        ForEach(ShnayimMikraMode.allCases) { Text($0.title).tag($0) }
+                    }
+                    Picker("Rashi", selection: $chumash.rashi) {
+                        ForEach(RashiDisplay.allCases) { Text($0.label).tag($0) }
+                    }
+                } header: {
+                    Text("Torah reading")
+                } footer: {
+                    Text("The Diaspora keeps an eighth day of Pesach and a second day of Shavuot, so some years its parshiyot are joined differently from Israel's until they meet again.")
+                }
+
+                Section {
                     LabeledContent("Prayers included", value: "\(Nusach.allCases.reduce(0) { $0 + BundledTexts.count(for: $1) })")
+                    LabeledContent("Chumash", value: "54 parshiyot · \(ChumashLibrary.bundleSize.formatted(.byteCount(style: .file)))")
                     ForEach(Nusach.allCases) { n in
                         LabeledContent(n.displayName, value: "\(BundledTexts.count(for: n))")
                     }
                 } header: {
                     Text("Offline")
                 } footer: {
-                    Text("Every prayer of every nusach is built into the app. Nothing needs to be downloaded, and no connection is required.")
+                    Text("Every prayer of every nusach, and the Five Books with Onkelos, Rashi and English, are built into the app. Nothing needs to be downloaded, and no connection is required.")
                 }
 
                 Section("About") {
@@ -91,6 +111,8 @@ struct SettingsView: View {
                     }
                     LabeledContent("Hebrew", value: "Metsudah Siddur (1981)")
                     LabeledContent("Translation", value: "Based on the Metsudah linear siddur, Avrohom Davis")
+                    LabeledContent("Mikra", value: "Miqra according to the Masorah (CC BY-SA)")
+                    LabeledContent("Onkelos, Rashi, Chumash English", value: "Metsudah Publications, 2009 (CC BY, CC BY-NC)")
                     LabeledContent("Hebrew fonts", value: "Frank Ruhl Libre, David Libre, Noto Serif Hebrew (OFL)")
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—")
                 }

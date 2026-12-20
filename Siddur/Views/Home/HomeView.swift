@@ -5,6 +5,7 @@ struct HomeView: View {
     @Environment(ReadingSettings.self) private var settings
     @Environment(UserLibrary.self) private var library
     @Environment(LocationService.self) private var location
+    @Environment(ChumashSettings.self) private var chumash
     @State private var showSettings = false
 
     @Environment(DeviceContext.self) private var device
@@ -65,6 +66,7 @@ struct HomeView: View {
         return ScrollView {
             VStack(spacing: 18) {
                 NowCard(moment: moment, nusach: settings.nusach)
+                WeeklyParshaCard(week: chumash.calendar.week(containing: moment.hebrewDay), compact: true)
                 VStack(spacing: 12) {
                     if settings.nusach.hasEnglish {
                         LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))

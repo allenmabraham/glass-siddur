@@ -134,6 +134,82 @@ enum ReadingArrangement: Equatable {
     }
 }
 
+extension SpreadPages {
+    /// Splits rows between the pages in reading order; the left page takes the odd one.
+    static func split<Item>(_ items: [Item]) -> (left: ArraySlice<Item>, right: ArraySlice<Item>) {
+        let middle = (items.count + 1) / 2
+        return (items[..<middle], items[middle...])
+    }
+}
+
+/// Resolves the arrangement for the space this view is given, so screens other than the
+/// reader can keep their content off the fold.
+struct FoldReader<Content: View>: View {
+    var inset: CGFloat = 18
+    @ViewBuilder var content: (ReadingArrangement) -> Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            content(ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, inset: inset))
+        }
+    }
+}
+
+/// Rows that run down the left page and continue on the right, clear of the crease.
+/// Pages are physical, like the reader's; each page keeps the app's layout direction.
+struct SpreadColumns<Item: Identifiable, Header: View, Row: View>: View {
+    let items: [Item]
+    let pages: SpreadPages
+    var spacing: CGFloat = 10
+    @ViewBuilder var header: Header
+    @ViewBuilder var row: (Item) -> Row
+    @Environment(\.layoutDirection) private var direction
+
+    var body: some View {
+        let (left, right) = SpreadPages.split(items)
+        HStack(alignment: .top, spacing: pages.gutter) {
+            LazyVStack(spacing: spacing) {
+                header
+                ForEach(Array(left)) { row($0) }
+            }
+            .frame(width: pages.left)
+            .environment(\.layoutDirection, direction)
+            LazyVStack(spacing: spacing) {
+                ForEach(Array(right)) { row($0) }
+            }
+            .frame(width: pages.right)
+            .environment(\.layoutDirection, direction)
+        }
+        .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+extension SpreadColumns where Header == EmptyView {
+    init(items: [Item], pages: SpreadPages, spacing: CGFloat = 10, @ViewBuilder row: @escaping (Item) -> Row) {
+        self.init(items: items, pages: pages, spacing: spacing, header: { EmptyView() }, row: row)
+    }
+}
+
+extension View {
+    /// Keeps a view that doesn't scroll, such as an empty state, off the fold: on the left
+    /// page of a spread, above the fold on a table. `direction` is the app's layout direction.
+    @ViewBuilder
+    func clearOfFold(_ arrangement: ReadingArrangement, direction: LayoutDirection, inset: CGFloat = 18) -> some View {
+        switch arrangement {
+        case .page:
+            self
+        case .spread(let pages):
+            self.environment(\.layoutDirection, direction)
+                .frame(width: pages.left + 2 * inset)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .environment(\.layoutDirection, .leftToRight)
+        case .tabletop(let top, _):
+            self.frame(height: top)
+                .frame(maxHeight: .infinity, alignment: .top)
+        }
+    }
+}
+
 /// Set by `ReaderView` when the page is a two-page spread, so rows and headings can put
 /// English on the left page and Hebrew on the right with the crease between them.
 private struct ReaderSpreadKey: EnvironmentKey { static let defaultValue: SpreadPages? = nil }

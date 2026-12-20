@@ -3,28 +3,23 @@ import Observation
 
 // MARK: - The hinge and the fold
 //
-// iPhone Duo (iOS 27.1) reports two things an app can lay out around:
-//   • the hinge, through `onHingeChange` — closed / partially open / fully open plus an angle;
+// iPhone Duo (iOS 27.1) reports two things:
+//   • the hinge, through `onHingeChange` — selects the language for the current display;
 //   • the fold, through `GeometryProxy.reservedRegions(kind: .division)` — the strip of the
 //     display where content should split into two, in the view's own coordinates.
 // Both compile only against the iOS 27.1 SDK (SwiftUICore 8.0.85); older SDKs see none of it.
 
 enum HingeStatus: Equatable { case closed, partiallyOpen, fullyOpen }
 
-struct HingeState: Equatable {
-    var status: HingeStatus
-    var angleDegrees: Double
-}
-
 /// Device-level state that isn't part of any one view: the hinge of a foldable, nil elsewhere.
 @MainActor
 @Observable
 final class DeviceContext {
     static let shared = DeviceContext()
-    var hinge: HingeState?
+    var hinge: HingeStatus?
 
     /// True on a foldable whose hinge is not closed, that is when the inner display is in use.
-    var isOpen: Bool { hinge.map { $0.status != .closed } ?? false }
+    var isOpen: Bool { hinge.map { $0 != .closed } ?? false }
     /// True on hardware that has a hinge at all.
     var isFoldable: Bool { hinge != nil }
 }
@@ -35,6 +30,7 @@ struct FoldRegion: Equatable {
     enum Axis: Equatable { case vertical, horizontal }
     var axis: Axis
     var frame: CGRect
+    var isActive = true
 }
 
 extension GeometryProxy {
@@ -44,7 +40,8 @@ extension GeometryProxy {
         #if canImport(SwiftUICore, _version: 8.0.85)
         if #available(iOS 27.1, macOS 27.1, *) {
             return reservedRegions(kind: .division, options: .includeInactive, layoutDirectionBehavior: .fixed).map { region in
-                FoldRegion(axis: region.frame.height >= region.frame.width ? .vertical : .horizontal, frame: region.frame)
+                FoldRegion(axis: region.frame.height >= region.frame.width ? .vertical : .horizontal,
+                           frame: region.frame, isActive: region.isActive)
             }
         }
         #endif
@@ -60,8 +57,7 @@ struct HingeObserver: ViewModifier {
         if #available(iOS 27.1, macOS 27.1, *) {
             content.onHingeChange { _, context in
                 DeviceContext.shared.hinge = context.hinge.map { hinge in
-                    let status: HingeStatus = hinge.status == .closed ? .closed : hinge.status == .fullyOpen ? .fullyOpen : .partiallyOpen
-                    return HingeState(status: status, angleDegrees: hinge.angle.degrees)
+                    hinge.status == .closed ? .closed : hinge.status == .fullyOpen ? .fullyOpen : .partiallyOpen
                 }
             }
         } else {
@@ -92,21 +88,20 @@ enum ReadingArrangement: Equatable {
     /// The device half open on a table, the fold horizontal: reading surface above, controls below.
     case tabletop(top: CGFloat, gap: CGFloat)
 
-    static func resolve(size: CGSize, folds: [FoldRegion], hinge: HingeState?, inset: CGFloat) -> ReadingArrangement {
-        guard let hinge, hinge.status != .closed else { return .page }
+    static func resolve(size: CGSize, folds: [FoldRegion], inset: CGFloat) -> ReadingArrangement {
         if let fold = folds.first(where: { $0.axis == .vertical }),
            fold.frame.minX > 140, size.width - fold.frame.maxX > 140 {
             return .spread(SpreadPages(left: fold.frame.minX - 2 * inset,
                                        gutter: fold.frame.width + 2 * inset,
                                        right: size.width - fold.frame.maxX - 2 * inset))
         }
-        if let fold = folds.first(where: { $0.axis == .horizontal }), hinge.status == .partiallyOpen,
+        if let fold = folds.first(where: { $0.axis == .horizontal && $0.isActive }),
            fold.frame.minY > 180, size.height - fold.frame.maxY > 140 {
             return .tabletop(top: fold.frame.minY, gap: fold.frame.height)
         }
         // Flat in portrait there is no active horizontal obstruction. Keep
         // two readable pages when the window has room, but not in Split View.
-        if hinge.status == .fullyOpen, size.width >= 600, !folds.contains(where: { $0.axis == .vertical }) {
+        if size.width >= 600, folds.contains(where: { $0.axis == .horizontal && !$0.isActive }) {
             let width = size.width / 2 - 2 * inset
             return .spread(SpreadPages(left: width, gutter: 2 * inset, right: width))
         }

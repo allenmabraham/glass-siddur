@@ -14,11 +14,10 @@ struct HomeView: View {
     private let pageInset: CGFloat = 18
 
     var body: some View {
-        @Bindable var settings = settings
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let moment = JewishClock(now: context.date, location: settings.useLocation ? location.coordinate : nil).moment()
             GeometryReader { proxy in
-                let arrangement = ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, hinge: device.hinge, inset: pageInset)
+                let arrangement = ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, inset: pageInset)
                 switch arrangement {
                 case .spread(let pages):
                     // Scroll the service index without losing the current prayer.

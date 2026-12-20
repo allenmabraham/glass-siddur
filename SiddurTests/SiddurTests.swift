@@ -67,7 +67,7 @@ struct SiddurTests {
     @Test("ReadingArrangement resolves page, two-page spread, and tabletop layouts")
     func foldArrangements() {
         let inset: CGFloat = 20
-        let flat = ReadingArrangement.resolve(size: CGSize(width: 402, height: 874), folds: [], hinge: nil, inset: inset)
+        let flat = ReadingArrangement.resolve(size: CGSize(width: 402, height: 874), folds: [], inset: inset)
         #expect(flat == .page)
 
         let openSize = CGSize(width: 669, height: 951)
@@ -75,7 +75,6 @@ struct SiddurTests {
         let spread = ReadingArrangement.resolve(
             size: openSize,
             folds: [verticalFold],
-            hinge: HingeState(status: .fullyOpen, angleDegrees: 180),
             inset: inset
         )
         if case .spread(let pages) = spread {
@@ -91,7 +90,6 @@ struct SiddurTests {
         let tabletop = ReadingArrangement.resolve(
             size: CGSize(width: 951, height: 669),
             folds: [horizontalFold],
-            hinge: HingeState(status: .partiallyOpen, angleDegrees: 110),
             inset: inset
         )
         #expect(tabletop == .tabletop(top: 320, gap: 17))
@@ -99,26 +97,25 @@ struct SiddurTests {
 
     @Test("Duo stays a book at 180 degrees and collapses on the cover or in a narrow window")
     func duoSurfaces() {
-        let spine = FoldRegion(axis: .vertical, frame: CGRect(x: 475.5, y: 0, width: 0, height: 669))
-        let open = HingeState(status: .fullyOpen, angleDegrees: 180)
-        let closed = HingeState(status: .closed, angleDegrees: 0)
+        let spine = FoldRegion(axis: .vertical, frame: CGRect(x: 475.5, y: 0, width: 0, height: 669), isActive: false)
+        let flat = FoldRegion(axis: .horizontal, frame: CGRect(x: 0, y: 475.5, width: 669, height: 0), isActive: false)
         let inner = CGSize(width: 951, height: 669)
         let cover = CGSize(width: 466, height: 678)
         let book = ReadingArrangement.spread(SpreadPages(left: 435.5, gutter: 40, right: 435.5))
-        #expect(ReadingArrangement.resolve(size: inner, folds: [spine], hinge: open, inset: 20) == book)
-        #expect(ReadingArrangement.resolve(size: inner, folds: [], hinge: open, inset: 20) == book)
-        #expect(ReadingArrangement.resolve(size: inner, folds: [], hinge: nil, inset: 20) == .page)
-        #expect(ReadingArrangement.resolve(size: cover, folds: [], hinge: open, inset: 20) == .page)
-        #expect(ReadingArrangement.resolve(size: cover, folds: [], hinge: closed, inset: 20) == .page)
-        #expect(ReadingArrangement.resolve(size: inner, folds: [spine], hinge: closed, inset: 20) == .page)
+        #expect(ReadingArrangement.resolve(size: inner, folds: [spine], inset: 20) == book)
+        #expect(ReadingArrangement.resolve(size: inner, folds: [], inset: 20) == .page)
+        #expect(ReadingArrangement.resolve(size: cover, folds: [], inset: 20) == .page)
+        #expect(ReadingArrangement.resolve(size: cover, folds: [flat], inset: 20) == .page)
+        let portrait = CGSize(width: 669, height: 951)
+        #expect(ReadingArrangement.resolve(size: portrait, folds: [flat], inset: 20)
+                == .spread(SpreadPages(left: 294.5, gutter: 40, right: 294.5)))
     }
 
     @Test("Duo text and controls clear an off-center hinge in either language")
     func duoPanes() {
         let size = CGSize(width: 868, height: 570)
         let spine = FoldRegion(axis: .vertical, frame: CGRect(x: 391, y: 0, width: 18, height: 570))
-        let hinge = HingeState(status: .partiallyOpen, angleDegrees: 112)
-        let arrangement = ReadingArrangement.resolve(size: size, folds: [spine], hinge: hinge, inset: 20)
+        let arrangement = ReadingArrangement.resolve(size: size, folds: [spine], inset: 20)
         let hebrew = arrangement.panes(in: size, mode: .hebrew, inset: 20)
         let english = arrangement.panes(in: size, mode: .english, inset: 20)
         let paired = arrangement.panes(in: size, mode: .bilingual, inset: 20)
@@ -130,7 +127,7 @@ struct SiddurTests {
         #expect(paired.spread == SpreadPages(left: 351, gutter: 58, right: 419))
 
         let crease = FoldRegion(axis: .horizontal, frame: CGRect(x: 0, y: 252, width: 868, height: 22))
-        let table = ReadingArrangement.resolve(size: size, folds: [crease], hinge: hinge, inset: 20)
+        let table = ReadingArrangement.resolve(size: size, folds: [crease], inset: 20)
         let panes = table.panes(in: size, mode: .bilingual, inset: 20)
         #expect(panes.text.maxY == crease.frame.minY)
         #expect(panes.controls?.minY == crease.frame.maxY)

@@ -36,7 +36,7 @@ struct ReaderView: View {
     var body: some View {
         @Bindable var settings = settings
         GeometryReader { proxy in
-            let arrangement = ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, hinge: device.hinge, inset: pageInset)
+            let arrangement = ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, inset: pageInset)
             let panes = arrangement.panes(in: proxy.size, mode: mode, inset: pageInset)
             ZStack {
                 page(panes)

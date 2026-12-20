@@ -45,6 +45,7 @@ struct ReaderView: View {
         .inlineTitle()
         .hidesTabBar()
         .prefersToolbarItemsInVerticalBar()
+        .minimizesReaderBarOnScroll()
         .keepsScreenAwake(settings.keepScreenAwake)
         .toolbar {
             ToolbarItemGroup(placement: .readerBar) {
@@ -153,7 +154,7 @@ struct ReaderView: View {
                 .environment(\.readerWidth, width)
                 .environment(\.readerSpread, spread)
             }
-            .scrollEdgeEffectStyle(.soft, for: .top)
+            .softScrollEdges()
             .onChange(of: scrollTarget) { _, target in
                 guard let target else { return }
                 withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(target, anchor: .top) }
@@ -214,7 +215,7 @@ struct ReaderView: View {
             .padding(.horizontal, pageInset)
             .padding(.vertical, 12)
         }
-        .scrollEdgeEffectStyle(.soft, for: .top)
+        .softScrollEdges()
     }
 
     // MARK: - Pieces

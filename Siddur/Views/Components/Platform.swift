@@ -43,6 +43,32 @@ extension View {
     func prefersToolbarItemsInVerticalBar() -> some View {
         modifier(VerticalBarCompression())
     }
+
+    /// Minimizes the floating bottom reader toolbar while scrolling down on iOS 27+.
+    func minimizesReaderBarOnScroll() -> some View {
+        modifier(ReaderBarMinimization())
+    }
+
+    /// Soft edge fading at both top and bottom scroll edges so text doesn't collide
+    /// sharply underneath floating Liquid Glass bars.
+    func softScrollEdges() -> some View {
+        self.scrollEdgeEffectStyle(.soft, for: [.top, .bottom])
+    }
+}
+
+private struct ReaderBarMinimization: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if os(iOS) && canImport(SwiftUICore, _version: 8.0)
+        if #available(iOS 27.0, *) {
+            content.toolbarMinimizationBehavior(.onScrollDown, for: .bottomBar)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
 }
 
 private struct VerticalBarCompression: ViewModifier {

@@ -42,7 +42,7 @@ extension GeometryProxy {
     var foldRegions: [FoldRegion] {
         #if canImport(SwiftUICore, _version: 8.0.85)
         if #available(iOS 27.1, macOS 27.1, *) {
-            return reservedRegions(kind: .division).map { region in
+            return reservedRegions(kind: .division, layoutDirectionBehavior: .fixed).map { region in
                 FoldRegion(axis: region.frame.height >= region.frame.width ? .vertical : .horizontal, frame: region.frame)
             }
         }

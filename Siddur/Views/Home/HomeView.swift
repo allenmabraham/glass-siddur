@@ -57,7 +57,7 @@ struct HomeView: View {
             }
             .navigationSubtitle("\(moment.weekdayName) · \(moment.hebrewDateEnglish)")
         }
-        .scrollEdgeEffectStyle(.soft, for: .top)
+        .softScrollEdges()
         .background(Backdrop(style: .home))
         .navigationTitle("Siddur")
         .toolbar {

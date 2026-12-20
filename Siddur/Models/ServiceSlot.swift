@@ -44,7 +44,7 @@ enum ServiceSlot: String, CaseIterable, Sendable, Identifiable {
         case .shacharit, .shabbatShacharit: "sunrise.fill"
         case .mincha, .shabbatMincha: "sun.haze.fill"
         case .maariv, .shabbatMaariv: "moon.stars.fill"
-        case .kabbalatShabbat: "candle.fill"
+        case .kabbalatShabbat: "sparkles"
         case .shabbatMusaf: "sun.max.fill"
         case .havdalah: "flame.fill"
         case .bedtimeShema: "bed.double.fill"

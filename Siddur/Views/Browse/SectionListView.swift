@@ -4,6 +4,7 @@ import SwiftUI
 struct SectionListView: View {
     let nusach: Nusach
     let node: SiddurNode
+    var showsBackdrop: Bool = true
 
     var body: some View {
         ScrollView {
@@ -26,8 +27,8 @@ struct SectionListView: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 8)
         }
-        .scrollEdgeEffectStyle(.soft, for: .top)
-        .background(Backdrop(style: .home))
+        .softScrollEdges()
+        .background { if showsBackdrop { Backdrop(style: .home) } }
         .navigationTitle(node.id == "root" ? nusach.displayName : node.title)
         .navigationSubtitle(node.id == "root" ? nusach.hebrewName : node.heTitle)
     }

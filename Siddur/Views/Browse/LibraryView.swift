@@ -10,7 +10,7 @@ struct LibraryView: View {
             NusachPicker(nusach: $settings.nusach)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 8)
-            SectionListView(nusach: settings.nusach, node: SiddurLibrary.root(for: settings.nusach))
+            SectionListView(nusach: settings.nusach, node: SiddurLibrary.root(for: settings.nusach), showsBackdrop: false)
         }
         .background(Backdrop(style: .home))
     }
@@ -60,6 +60,7 @@ struct SearchView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .softScrollEdges()
         .background(Backdrop(style: .home))
         .overlay {
             if hits.isEmpty {
@@ -70,9 +71,18 @@ struct SearchView: View {
                 )
             }
         }
-        .searchable(text: $query, prompt: "Prayers, psalms, blessings…")
+        .searchable(text: $query, placement: searchPlacement, prompt: "Prayers, psalms, blessings…")
         .navigationTitle("Search")
         .modifier(SearchSnapshotHooks(query: $query))
+    }
+
+    private var searchPlacement: SearchFieldPlacement {
+        #if os(iOS)
+        if #available(iOS 27.0, *) {
+            return .navigationBarDrawer(displayMode: .always)
+        }
+        #endif
+        return .automatic
     }
 }
 
@@ -104,6 +114,7 @@ struct SavedView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
+        .softScrollEdges()
         .background(Backdrop(style: .home))
         .overlay {
             if library.bookmarks.isEmpty {

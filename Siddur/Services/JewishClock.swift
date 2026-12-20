@@ -18,6 +18,8 @@ struct JewishClock: Sendable {
         let sunset: Date?
         let sunrise: Date?
         let usedLocation: Bool
+        /// A time on the civil day whose daylight shares the current Hebrew date: tomorrow, once the sun has set.
+        let hebrewDay: Date
     }
 
     var now: Date = .now
@@ -95,7 +97,8 @@ struct JewishClock: Sendable {
             slot: slot,
             sunset: sunset,
             sunrise: sunrise,
-            usedLocation: solar != nil
+            usedLocation: solar != nil,
+            hebrewDay: hebrewReference
         )
     }
 }

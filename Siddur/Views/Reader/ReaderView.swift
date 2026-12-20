@@ -16,12 +16,11 @@ struct ReaderView: View {
     @Environment(UserLibrary.self) private var library
     @Environment(DeviceContext.self) private var device
     @Environment(\.layoutDirection) private var direction
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var blocks: [PrayerBlock] = []
     @State private var showTypography = false
     @State private var pinchBase: Double?
-    @State private var currentPrayer: String?
+    @State private var position = ScrollPosition(idType: String.self)
     @State private var selectedParagraph: String?
 
     /// Margin at the outer edges of a page and on either side of the crease.
@@ -109,6 +108,11 @@ struct ReaderView: View {
             TypographySheet()
         }
         .task(id: node.id) { await loadAll() }
+        #if DEBUG
+        .onChange(of: SnapshotDriver.shared.jumpTarget) { _, target in
+            if let target { jump(to: target) }
+        }
+        #endif
         .modifier(SnapshotHooks(showTypography: $showTypography, selection: $selectedParagraph))
         .onAppear { library.markRead(node, in: nusach) }
     }
@@ -116,7 +120,11 @@ struct ReaderView: View {
     // MARK: - Arrangements
 
     private func jump(to id: String) {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { currentPrayer = id }
+        // A long animated scroll uses estimated heights for off-screen prayers.
+        // Jump directly to the heading, even when dismissing the toolbar menu.
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { position.scrollTo(id: id, anchor: .top) }
     }
 
     private func page(_ panes: ReadingArrangement.Panes) -> some View {
@@ -144,7 +152,7 @@ struct ReaderView: View {
             .environment(\.readerWidth, width)
             .environment(\.readerSpread, panes.spread)
         }
-        .scrollPosition(id: $currentPrayer, anchor: .top)
+        .scrollPosition($position, anchor: .top)
         .softScrollEdges()
     }
 
@@ -163,7 +171,7 @@ struct ReaderView: View {
             if blocks.count > 1 {
                 Section {
                     ForEach(blocks) { block in
-                        let active = currentPrayer == block.id
+                        let active = position.viewID(type: String.self) == block.id
                         Button { jump(to: block.id) } label: {
                             HStack {
                                 Text(block.node.title)

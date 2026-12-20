@@ -22,6 +22,7 @@ final class SnapshotDriver {
     var showSettings = false
     var searchQuery = ""
     var selectedRow: String?
+    var jumpTarget: String?
 
     struct Scenario {
         let name: String
@@ -49,6 +50,9 @@ final class SnapshotDriver {
                 c.tab.wrappedValue = .today; c.todayPath.wrappedValue = []
             },
             Scenario(name: "00-reader-default", wait: 6) { c in c.todayPath.wrappedValue = [.reader(.ashkenaz, modeh.id)] },
+            Scenario(name: "00-reader-jump-tefillin", wait: 2) { _ in
+                self.jumpTarget = modeh.descendant(titled: ["Tefillin"])?.id
+            },
             Scenario(name: "01-home-light", wait: 2.5) { c in
                 settings.theme = .light; settings.nusach = .ashkenaz; setLanguage(.bilingual)
                 c.tab.wrappedValue = .today; c.todayPath.wrappedValue = []

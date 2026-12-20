@@ -97,6 +97,46 @@ struct SiddurTests {
         #expect(tabletop == .tabletop(top: 320, gap: 17))
     }
 
+    @Test("Duo stays a book at 180 degrees and collapses on the cover or in a narrow window")
+    func duoSurfaces() {
+        let spine = FoldRegion(axis: .vertical, frame: CGRect(x: 475.5, y: 0, width: 0, height: 669))
+        let open = HingeState(status: .fullyOpen, angleDegrees: 180)
+        let closed = HingeState(status: .closed, angleDegrees: 0)
+        let inner = CGSize(width: 951, height: 669)
+        let cover = CGSize(width: 466, height: 678)
+        let book = ReadingArrangement.spread(SpreadPages(left: 435.5, gutter: 40, right: 435.5))
+        #expect(ReadingArrangement.resolve(size: inner, folds: [spine], hinge: open, inset: 20) == book)
+        #expect(ReadingArrangement.resolve(size: inner, folds: [], hinge: open, inset: 20) == book)
+        #expect(ReadingArrangement.resolve(size: inner, folds: [], hinge: nil, inset: 20) == .page)
+        #expect(ReadingArrangement.resolve(size: cover, folds: [], hinge: open, inset: 20) == .page)
+        #expect(ReadingArrangement.resolve(size: cover, folds: [], hinge: closed, inset: 20) == .page)
+        #expect(ReadingArrangement.resolve(size: inner, folds: [spine], hinge: closed, inset: 20) == .page)
+    }
+
+    @Test("Duo text and controls clear an off-center hinge in either language")
+    func duoPanes() {
+        let size = CGSize(width: 868, height: 570)
+        let spine = FoldRegion(axis: .vertical, frame: CGRect(x: 391, y: 0, width: 18, height: 570))
+        let hinge = HingeState(status: .partiallyOpen, angleDegrees: 112)
+        let arrangement = ReadingArrangement.resolve(size: size, folds: [spine], hinge: hinge, inset: 20)
+        let hebrew = arrangement.panes(in: size, mode: .hebrew, inset: 20)
+        let english = arrangement.panes(in: size, mode: .english, inset: 20)
+        let paired = arrangement.panes(in: size, mode: .bilingual, inset: 20)
+        #expect(english.text.maxX == spine.frame.minX)
+        #expect(hebrew.text.minX == spine.frame.maxX)
+        #expect(hebrew.controls == english.text)
+        #expect(english.controls == hebrew.text)
+        #expect(paired.controls == nil)
+        #expect(paired.spread == SpreadPages(left: 351, gutter: 58, right: 419))
+
+        let crease = FoldRegion(axis: .horizontal, frame: CGRect(x: 0, y: 252, width: 868, height: 22))
+        let table = ReadingArrangement.resolve(size: size, folds: [crease], hinge: hinge, inset: 20)
+        let panes = table.panes(in: size, mode: .bilingual, inset: 20)
+        #expect(panes.text.maxY == crease.frame.minY)
+        #expect(panes.controls?.minY == crease.frame.maxY)
+        #expect(panes.controls?.maxY == size.height)
+    }
+
     @Test("ReadingSettings respects per-surface language choices and layout thresholds")
     @MainActor
     func readingSettingsBehavior() {
@@ -108,8 +148,15 @@ struct SiddurTests {
         #expect(settings.languageMode(open: false) == .hebrew)
         #expect(settings.languageMode(open: true) == .bilingual)
 
+        settings.setLanguageMode(.english, open: true)
+        #expect(settings.languageMode(open: false) == .hebrew)
+        #expect(ReadingSettings(defaults: defaults).languageMode(open: true) == .english)
         settings.separateOpenLanguage = false
         #expect(settings.languageMode(open: true) == .hebrew)
+        settings.setLanguageMode(.bilingual, open: true)
+        #expect(settings.languageMode(open: false) == .bilingual)
+        settings.separateOpenLanguage = true
+        #expect(settings.languageMode(open: true) == .english)
 
         settings.setFontScale(10.0)
         #expect(settings.fontScale == ReadingSettings.fontScaleRange.upperBound)

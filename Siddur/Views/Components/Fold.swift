@@ -38,11 +38,12 @@ struct FoldRegion: Equatable {
 }
 
 extension GeometryProxy {
-    /// Active division regions (the fold) intersecting this view; empty on flat devices.
+    /// A fully opened book still has a spine. iOS reports it as an inactive,
+    /// zero-width division; querying only active regions loses it at 180°.
     var foldRegions: [FoldRegion] {
         #if canImport(SwiftUICore, _version: 8.0.85)
         if #available(iOS 27.1, macOS 27.1, *) {
-            return reservedRegions(kind: .division, layoutDirectionBehavior: .fixed).map { region in
+            return reservedRegions(kind: .division, options: .includeInactive, layoutDirectionBehavior: .fixed).map { region in
                 FoldRegion(axis: region.frame.height >= region.frame.width ? .vertical : .horizontal, frame: region.frame)
             }
         }
@@ -92,20 +93,50 @@ enum ReadingArrangement: Equatable {
     case tabletop(top: CGFloat, gap: CGFloat)
 
     static func resolve(size: CGSize, folds: [FoldRegion], hinge: HingeState?, inset: CGFloat) -> ReadingArrangement {
+        guard let hinge, hinge.status != .closed else { return .page }
         if let fold = folds.first(where: { $0.axis == .vertical }),
            fold.frame.minX > 140, size.width - fold.frame.maxX > 140 {
             return .spread(SpreadPages(left: fold.frame.minX - 2 * inset,
                                        gutter: fold.frame.width + 2 * inset,
                                        right: size.width - fold.frame.maxX - 2 * inset))
         }
-        if let fold = folds.first(where: { $0.axis == .horizontal }), hinge?.status == .partiallyOpen,
+        if let fold = folds.first(where: { $0.axis == .horizontal }), hinge.status == .partiallyOpen,
            fold.frame.minY > 180, size.height - fold.frame.maxY > 140 {
             return .tabletop(top: fold.frame.minY, gap: fold.frame.height)
+        }
+        // Flat in portrait there is no active horizontal obstruction. Keep
+        // two readable pages when the window has room, but not in Split View.
+        if hinge.status == .fullyOpen, size.width >= 600, !folds.contains(where: { $0.axis == .vertical }) {
+            let width = size.width / 2 - 2 * inset
+            return .spread(SpreadPages(left: width, gutter: 2 * inset, right: width))
         }
         return .page
     }
 
-    var spread: SpreadPages? { if case .spread(let pages) = self { pages } else { nil } }
+    /// Frames are physical, not leading/trailing. Keep the same scrolling
+    /// view in the hierarchy as the display changes underneath it.
+    struct Panes: Equatable {
+        let text: CGRect
+        var controls: CGRect?
+        var spread: SpreadPages?
+    }
+
+    func panes(in size: CGSize, mode: LanguageMode, inset: CGFloat) -> Panes {
+        let bounds = CGRect(origin: .zero, size: size)
+        switch self {
+        case .page:
+            return Panes(text: bounds)
+        case .spread(let pages):
+            if mode == .bilingual { return Panes(text: bounds, spread: pages) }
+            let left = CGRect(x: 0, y: 0, width: pages.left + 2 * inset, height: size.height)
+            let right = CGRect(x: left.maxX + pages.gutter - 2 * inset, y: 0,
+                               width: pages.right + 2 * inset, height: size.height)
+            return mode == .hebrew ? Panes(text: right, controls: left) : Panes(text: left, controls: right)
+        case .tabletop(let top, let gap):
+            return Panes(text: CGRect(x: 0, y: 0, width: size.width, height: top),
+                         controls: CGRect(x: 0, y: top + gap, width: size.width, height: size.height - top - gap))
+        }
+    }
 }
 
 /// Set by `ReaderView` when the page is a two-page spread, so rows and headings can put

@@ -15,11 +15,13 @@ struct ReaderView: View {
     @Environment(ReadingSettings.self) private var settings
     @Environment(UserLibrary.self) private var library
     @Environment(DeviceContext.self) private var device
+    @Environment(\.layoutDirection) private var direction
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var blocks: [PrayerBlock] = []
     @State private var showTypography = false
     @State private var pinchBase: Double?
-    @State private var scrollTarget: String?
+    @State private var currentPrayer: String?
     @State private var selectedParagraph: String?
 
     /// Margin at the outer edges of a page and on either side of the crease.
@@ -35,8 +37,20 @@ struct ReaderView: View {
         @Bindable var settings = settings
         GeometryReader { proxy in
             let arrangement = ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, hinge: device.hinge, inset: pageInset)
-            layout(arrangement, size: proxy.size)
-                .animation(.snappy(duration: 0.3), value: arrangement)
+            let panes = arrangement.panes(in: proxy.size, mode: mode, inset: pageInset)
+            ZStack {
+                page(panes)
+                    .environment(\.layoutDirection, direction)
+                    .frame(width: panes.text.width, height: panes.text.height)
+                    .position(x: panes.text.midX, y: panes.text.midY)
+                if let controls = panes.controls {
+                    facingPage
+                        .environment(\.layoutDirection, direction)
+                        .frame(width: controls.width, height: controls.height)
+                        .position(x: controls.midX, y: controls.midY)
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)
         }
         .background(Backdrop(style: .reader))
         .simultaneousGesture(pinchToZoom)
@@ -71,7 +85,7 @@ struct ReaderView: View {
                 if blocks.count > 1 {
                     Menu {
                         ForEach(blocks) { block in
-                            Button(block.node.title) { scrollTarget = block.id }
+                            Button(block.node.title) { jump(to: block.id) }
                         }
                     } label: {
                         Label("Jump to", systemImage: "list.bullet")
@@ -101,120 +115,74 @@ struct ReaderView: View {
 
     // MARK: - Arrangements
 
-    @ViewBuilder
-    private func layout(_ arrangement: ReadingArrangement, size: CGSize) -> some View {
-        switch arrangement {
-        case .page:
-            page(width: min(size.width, 800) - 2 * pageInset, spread: nil, maxWidth: 760)
-        case .spread(let pages):
-            if mode == .bilingual {
-                page(width: size.width - 2 * pageInset, spread: pages, maxWidth: nil)
-            } else {
-                // Hebrew reads on the right-hand page, English on the left; the other page holds the contents.
-                let textWidth = mode == .hebrew ? pages.right : pages.left
-                HStack(spacing: pages.gutter - 2 * pageInset) {
-                    if mode == .hebrew {
-                        facingPage.frame(width: pages.left + 2 * pageInset)
-                        page(width: textWidth, spread: nil, maxWidth: nil).frame(width: pages.right + 2 * pageInset)
-                    } else {
-                        page(width: textWidth, spread: nil, maxWidth: nil).frame(width: pages.left + 2 * pageInset)
-                        facingPage.frame(width: pages.right + 2 * pageInset)
-                    }
-                }
-            }
-        case .tabletop(let top, let gap):
-            VStack(spacing: gap) {
-                page(width: min(size.width, 800) - 2 * pageInset, spread: nil, maxWidth: 760)
-                    .frame(height: top)
-                facingPage
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-        }
+    private func jump(to id: String) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { currentPrayer = id }
     }
 
-    /// The continuous scroll of prayers, `width` being the width the rows may use.
-    private func page(width: CGFloat, spread: SpreadPages?, maxWidth: CGFloat?) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                LazyVStack(spacing: 28) {
-                    if !nusach.hasEnglish && settings.languageMode(open: device.isOpen) != .hebrew {
-                        noEnglishNotice
-                    }
-                    ForEach(blocks) { block in
-                        PrayerBlockView(block: block, nusach: nusach, selection: $selectedParagraph) { Task { await load(block: block) } }
-                            .id(block.id)
-                    }
-                    attribution
+    private func page(_ panes: ReadingArrangement.Panes) -> some View {
+        let maxWidth: CGFloat = panes.spread == nil ? 760 : .infinity
+        let width = max(0, min(maxWidth, panes.text.width - 2 * pageInset))
+        return ScrollView {
+            LazyVStack(spacing: 28) {
+                if !nusach.hasEnglish && settings.languageMode(open: device.isOpen) != .hebrew {
+                    noEnglishNotice
                 }
-                .frame(maxWidth: maxWidth ?? .infinity)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, pageInset)
-                .padding(.top, 8)
-                .padding(.bottom, 40)
-                .environment(\.readerWidth, width)
-                .environment(\.readerSpread, spread)
+                ForEach(blocks) { block in
+                    PrayerBlockView(block: block, nusach: nusach, selection: $selectedParagraph) { Task { await load(block: block) } }
+                        .id(block.id)
+                }
+                attribution
+                    .frame(maxWidth: panes.spread?.left ?? .infinity)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .softScrollEdges()
-            .onChange(of: scrollTarget) { _, target in
-                guard let target else { return }
-                withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(target, anchor: .top) }
-                scrollTarget = nil
-            }
+            .scrollTargetLayout()
+            .frame(maxWidth: maxWidth)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, pageInset)
+            .padding(.top, 8)
+            .padding(.bottom, 40)
+            .environment(\.readerWidth, width)
+            .environment(\.readerSpread, panes.spread)
         }
+        .scrollPosition(id: $currentPrayer, anchor: .top)
+        .softScrollEdges()
     }
 
     /// The page opposite the text on an open Duo, or the flat half on a table:
     /// the contents of this section, and the reading controls within thumb's reach.
     private var facingPage: some View {
-        @Bindable var settings = settings
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(node.title).font(.title2.weight(.semibold))
-                    Text(node.heTitle).font(settings.hebrewFont.font(size: 20)).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 4)
+        List {
+            Section {
                 if nusach.hasEnglish {
                     LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
                 }
-                SurfaceCard(padding: 14, cornerRadius: 20) {
-                    HStack(spacing: 14) {
-                        Button { settings.decreaseFont() } label: {
-                            Text("A").font(.system(size: 15, weight: .semibold, design: .serif)).frame(width: 28, height: 28)
-                        }
-                        .buttonStyle(.glass)
-                        .accessibilityLabel("Smaller text")
-                        Slider(value: $settings.fontScale, in: ReadingSettings.fontScaleRange, step: 0.05).accessibilityLabel("Text size")
-                        Button { settings.increaseFont() } label: {
-                            Text("A").font(.system(size: 24, weight: .semibold, design: .serif)).frame(width: 28, height: 28)
-                        }
-                        .buttonStyle(.glass)
-                        .accessibilityLabel("Larger text")
-                    }
-                }
-                if blocks.count > 1 {
-                    SectionHeading(title: "Contents", hebrew: "תוכן")
-                    VStack(spacing: 8) {
-                        ForEach(blocks) { block in
-                            Button { scrollTarget = block.id } label: {
-                                HStack {
-                                    Text(block.node.title).font(.body.weight(.medium))
-                                    Spacer()
-                                    Text(block.node.heTitle).font(settings.hebrewFont.font(size: 17)).foregroundStyle(.secondary)
-                                }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 11)
-                                .background(.thinMaterial, in: .rect(cornerRadius: 14, style: .continuous))
-                                .contentShape(.rect)
+                TextSizeSlider()
+            } header: {
+                SectionHeading(title: "Reading", hebrew: "קריאה")
+            }
+            if blocks.count > 1 {
+                Section {
+                    ForEach(blocks) { block in
+                        let active = currentPrayer == block.id
+                        Button { jump(to: block.id) } label: {
+                            HStack {
+                                Text(block.node.title)
+                                Spacer()
+                                Text(block.node.heTitle).font(settings.hebrewFont.font(size: 17))
                             }
-                            .buttonStyle(.plain)
+                            .fontWeight(active ? .semibold : .regular)
+                            .foregroundStyle(active ? Color.brand : .primary)
                         }
+                        .accessibilityAddTraits(active ? .isSelected : [])
                     }
+                } header: {
+                    SectionHeading(title: "Contents", hebrew: "תוכן")
                 }
             }
-            .padding(.horizontal, pageInset)
-            .padding(.vertical, 12)
         }
+        .listStyle(.insetGrouped)
+        .scrollContentBackground(.hidden)
+        .contentMargins(.top, 6, for: .scrollContent)
         .softScrollEdges()
     }
 

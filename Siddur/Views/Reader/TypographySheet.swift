@@ -54,19 +54,7 @@ struct TypographySheet: View {
         @Bindable var settings = settings
         return SurfaceCard(padding: 16) {
             VStack(spacing: 14) {
-                HStack(spacing: 14) {
-                    Button { settings.decreaseFont() } label: {
-                        Text("A").font(.system(size: 15, weight: .semibold, design: .serif)).frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(.glass)
-                    .accessibilityLabel("Smaller text")
-                    Slider(value: $settings.fontScale, in: ReadingSettings.fontScaleRange, step: 0.05).accessibilityLabel("Text size")
-                    Button { settings.increaseFont() } label: {
-                        Text("A").font(.system(size: 24, weight: .semibold, design: .serif)).frame(width: 28, height: 28)
-                    }
-                    .buttonStyle(.glass)
-                    .accessibilityLabel("Larger text")
-                }
+                TextSizeSlider()
                 HStack {
                     Label("Line spacing", systemImage: "text.line.first.and.arrowtriangle.forward")
                         .font(.subheadline)
@@ -149,5 +137,29 @@ struct TypographySheet: View {
             }
             .font(.subheadline)
         }
+    }
+}
+
+struct TextSizeSlider: View {
+    @Environment(ReadingSettings.self) private var settings
+
+    var body: some View {
+        @Bindable var settings = settings
+        HStack(spacing: 12) {
+            Button { settings.decreaseFont() } label: {
+                Text("A").font(.system(size: 15, weight: .semibold, design: .serif))
+            }
+            .accessibilityLabel("Smaller text")
+            Slider(value: $settings.fontScale, in: ReadingSettings.fontScaleRange, step: 0.05)
+                .accessibilityLabel("Text size")
+                .accessibilityValue(settings.fontScale.formatted(.percent))
+            Button { settings.increaseFont() } label: {
+                Text("A").font(.system(size: 24, weight: .semibold, design: .serif))
+            }
+            .accessibilityLabel("Larger text")
+        }
+        .buttonStyle(.glass)
+        .buttonBorderShape(.circle)
+        .controlSize(.large)
     }
 }

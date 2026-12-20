@@ -43,7 +43,7 @@ struct SiddurTests {
         let prefix = "Siddur Ashkenaz, Weekday, Shacharit, Preparatory Prayers"
         let tefillin = try #require(BundledTexts.leaf(for: "\(prefix), Tefillin"))
         #expect(tefillin.paragraphs.indices.filter { tefillin.startsHebrewOnlyPassage(at: $0) } == [0])
-        #expect(tefillin.paragraphs.dropFirst().allSatisfy(\.hasEnglish))
+        #expect(tefillin.paragraphs.dropFirst().allSatisfy { $0.hasEnglish })
 
         let tallit = try #require(BundledTexts.leaf(for: "Siddur Ashkenaz, Shabbat, Shacharit, Preparatory Prayers, Tallit"))
         #expect(tallit.paragraphs.indices.filter { tallit.startsHebrewOnlyPassage(at: $0) } == [0])

@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import Siddur
@@ -196,5 +197,152 @@ struct SiddurTests {
         let motzaeiMoment = JewishClock(now: evening, location: jerusalem, calendar: cal).moment()
         #expect(motzaeiMoment.dayType == .motzaeiShabbat)
         #expect(motzaeiMoment.hebrewDateEnglish != shabbatMoment.hebrewDateEnglish)
+    }
+}
+
+@Suite("Baseline QA regressions")
+struct QARegressionTests {
+
+    @Test("Titles spell Mincha one way and drop editorial (**) marks")
+    func displayTitles() {
+        #expect(DisplayTitle.english("Minchah") == "Mincha")
+        #expect(DisplayTitle.english("Shabbat Minchah") == "Shabbat Mincha")
+        #expect(DisplayTitle.english("Mincha") == "Mincha")
+        #expect(DisplayTitle.english("Minchahs") == "Minchahs")
+        #expect(DisplayTitle.hebrew("קדיש יתום (**)") == "קדיש יתום")
+        #expect(DisplayTitle.hebrew("קדיש יתום ( * )") == "קדיש יתום")
+        #expect(DisplayTitle.hebrew("קדיש יתום*") == "קדיש יתום")
+        #expect(DisplayTitle.hebrew("מנחה") == "מנחה")
+    }
+
+    @Test("No bundled title shows Minchah or an asterisk, and refs keep Sefaria's spelling")
+    func bundledTitlesAreClean() throws {
+        var mournersKaddish: [String] = []
+        var refsWithMinchah = 0
+        func walk(_ node: SiddurNode) {
+            #expect(!node.title.contains("Minchah"), "\(node.id): \(node.title)")
+            #expect(!node.heTitle.contains("*"), "\(node.id): \(node.heTitle)")
+            if node.title == "Mourner's Kaddish" { mournersKaddish.append(node.heTitle) }
+            if node.ref.contains("Minchah") { refsWithMinchah += 1 }
+            node.children?.forEach(walk)
+        }
+        Nusach.allCases.forEach { walk(SiddurLibrary.root(for: $0)) }
+        #expect(!mournersKaddish.isEmpty)
+        #expect(mournersKaddish.allSatisfy { $0 == "קדיש יתום" })
+        #expect(refsWithMinchah > 0, "Refs are lookup keys and must keep Sefaria's spelling")
+
+        for slot in [ServiceSlot.mincha, .shabbatMincha] {
+            let node = try #require(SiddurLibrary.node(for: slot, in: .ashkenaz))
+            #expect(node.title.hasSuffix("Mincha"))
+            #expect(BundledTexts.leaf(for: node.leaves[0].ref) != nil)
+        }
+    }
+
+    @Test("Bookmarks saved with old titles decode with clean ones")
+    func bookmarkDecoding() throws {
+        let json = #"[{"nusach":"ashkenaz","nodeID":"1.2","title":"Minchah","heTitle":"קדיש יתום (**)","created":0}]"#
+        let bookmarks = try JSONDecoder().decode([Bookmark].self, from: Data(json.utf8))
+        #expect(bookmarks.first?.title == "Mincha")
+        #expect(bookmarks.first?.heTitle == "קדיש יתום")
+    }
+
+    @Test("A reading anchor is a prayer and a fraction that survives reflow")
+    func readingAnchor() throws {
+        let order = ["a", "b", "c"]
+        let frames: [String: CGRect] = [
+            "a": CGRect(x: 0, y: 0, width: 300, height: 400),
+            "b": CGRect(x: 0, y: 428, width: 300, height: 1000),
+            "c": CGRect(x: 0, y: 1456, width: 300, height: 200),
+        ]
+        let inB = try #require(ReadingAnchor.locate(frames: frames, order: order, top: 678))
+        #expect(inB == ReadingAnchor(id: "b", fraction: 0.25))
+        // In the spacing between two prayers: the next one, from its heading.
+        #expect(ReadingAnchor.locate(frames: frames, order: order, top: 410) == ReadingAnchor(id: "b", fraction: 0))
+        #expect(ReadingAnchor.locate(frames: frames, order: order, top: 5000) == ReadingAnchor(id: "c", fraction: 1))
+        #expect(ReadingAnchor.locate(frames: [:], order: order, top: 0) == nil)
+
+        // Zoomed out: "b" moves up and shrinks; the same lines stay at the top.
+        let zoomed = CGRect(x: 0, y: 230, width: 300, height: 540)
+        #expect(inB.contentY(in: zoomed) == 230 + 0.25 * 540)
+    }
+
+    @Test("Jumps step toward a prayer using measured frames only")
+    @MainActor
+    func jumpSteps() {
+        let layout = ReaderLayout()
+        layout.order = ["a", "b", "c", "d", "e"]
+        layout.viewportHeight = 600
+        for (id, y) in [("b", 1000.0), ("c", 1800.0)] {
+            layout.record(id, frame: CGRect(x: 0, y: y, width: 300, height: 800))
+            layout.appeared(id)
+        }
+        layout.scrolled(readableTop: 1200)
+        #expect(layout.nextStop(toward: "c") == 1800)
+        #expect(layout.nextStop(toward: "e") == 2600)
+        #expect(layout.nextStop(toward: "a") == 400)
+        layout.scrolled(readableTop: 1800)
+        #expect(layout.nextStop(toward: "c") == nil)
+        #expect(layout.offset(of: "c") == 0)
+        layout.disappeared("c")
+        #expect(layout.offset(of: "c") == nil)
+    }
+
+    @Test("Relayout puts the reading position back, except at the very start")
+    @MainActor
+    func relayoutHold() {
+        let layout = ReaderLayout()
+        var scrolledTo: [CGFloat] = []
+        layout.scrollToContentY = { scrolledTo.append($0) }
+        layout.order = ["a", "b"]
+        layout.record("a", frame: CGRect(x: 0, y: 8, width: 300, height: 1000))
+        layout.record("b", frame: CGRect(x: 0, y: 1036, width: 300, height: 1000))
+        layout.appeared("a"); layout.appeared("b")
+
+        // Nothing scrolled past yet: the top of the page stays the top.
+        layout.pin()
+        layout.record("a", frame: CGRect(x: 0, y: 8, width: 300, height: 600))
+        #expect(scrolledTo.isEmpty)
+        layout.unpin()
+
+        layout.isScrolling = true
+        layout.scrolled(readableTop: 1536)
+        layout.scrollingEnded()
+        #expect(layout.anchor == ReadingAnchor(id: "b", fraction: 0.5))
+        layout.pin()
+        layout.record("b", frame: CGRect(x: 0, y: 636, width: 300, height: 600))
+        #expect(scrolledTo == [936])
+    }
+
+    @Test("The text preview grows with the text up to a cap")
+    func typographyPreviewCap() {
+        #expect(TypographySheet.previewHeight(natural: 0) == 1)
+        #expect(TypographySheet.previewHeight(natural: 80) == 80)
+        #expect(TypographySheet.previewHeight(natural: 900) == TypographySheet.previewCap)
+    }
+
+    @Test("Rows split across a spread in reading order, the left page first")
+    func spreadSplit() {
+        let five = SpreadPages.split(Array(1...5))
+        #expect(Array(five.left) == [1, 2, 3])
+        #expect(Array(five.right) == [4, 5])
+        let one = SpreadPages.split([1])
+        #expect(Array(one.left) == [1])
+        #expect(one.right.isEmpty)
+        #expect(SpreadPages.split([Int]()).left.isEmpty)
+    }
+
+    @Test("Each reader theme maps to a color scheme and persists")
+    @MainActor
+    func themes() {
+        #expect(ReaderTheme.system.colorScheme == nil)
+        #expect(ReaderTheme.light.colorScheme == .light)
+        #expect(ReaderTheme.sepia.colorScheme == .light)
+        #expect(ReaderTheme.dark.colorScheme == .dark)
+
+        let suiteName = "com.rowshr.siddur.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        ReadingSettings(defaults: defaults).theme = .sepia
+        #expect(ReadingSettings(defaults: defaults).theme == .sepia)
     }
 }

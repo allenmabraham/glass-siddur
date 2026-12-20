@@ -20,9 +20,14 @@ struct ReaderView: View {
     @State private var blocks: [PrayerBlock] = []
     @State private var showTypography = false
     @State private var pinchBase: Double?
-    @State private var currentPrayer: String?
+    @State private var position = ScrollPosition(idType: String.self)
+    /// The prayer at the top of the page, highlighted in the facing-page contents.
+    @State private var activePrayer: String?
     @State private var jumpTarget: String?
+    @State private var jumpTask: Task<Void, Never>?
+    @State private var relayoutTask: Task<Void, Never>?
     @State private var selectedParagraph: String?
+    @State private var layout = ReaderLayout()
 
     /// Margin at the outer edges of a page and on either side of the crease.
     private let pageInset: CGFloat = 20
@@ -32,6 +37,14 @@ struct ReaderView: View {
     }
 
     private var mode: LanguageMode { nusach.hasEnglish ? settings.languageMode(open: device.isOpen) : .hebrew }
+
+    /// Everything that reflows the text.
+    private var typesetting: Typesetting {
+        Typesetting(scale: settings.fontScale, lineSpacing: settings.lineSpacing,
+                    hebrewFont: settings.hebrewFontID, englishFont: settings.englishFontID,
+                    vowels: settings.showVowels, cantillation: settings.showCantillation,
+                    mode: mode, layout: settings.bilingualLayout)
+    }
 
     var body: some View {
         @Bindable var settings = settings
@@ -96,6 +109,7 @@ struct ReaderView: View {
                 } label: {
                     Label("Bookmark", systemImage: library.isBookmarked(node, in: nusach) ? "bookmark.fill" : "bookmark")
                 }
+                .accessibilityAddTraits(library.isBookmarked(node, in: nusach) ? .isSelected : [])
                 .sensoryFeedback(.impact(weight: .light), trigger: library.isBookmarked(node, in: nusach))
                 Button {
                     showTypography = true
@@ -109,10 +123,13 @@ struct ReaderView: View {
             TypographySheet()
         }
         .task(id: node.id) { await loadAll() }
+        .onChange(of: blocks.map(\.id), initial: true) { _, ids in layout.order = ids }
+        .onChange(of: typesetting) { holdReadingPosition() }
         #if DEBUG
         .onChange(of: SnapshotDriver.shared.jumpTarget) { _, target in
             jumpTarget = target
         }
+        .onAppear { SnapshotDriver.shared.reader = layout }
         #endif
         .modifier(SnapshotHooks(showTypography: $showTypography, selection: $selectedParagraph))
         .onAppear { library.markRead(node, in: nusach) }
@@ -125,8 +142,23 @@ struct ReaderView: View {
             prayerScroll(panes)
                 .onChange(of: jumpTarget) { _, target in
                     guard let target else { return }
-                    proxy.scrollTo(target, anchor: .top)
                     jumpTarget = nil
+                    jump(to: target, proxy: proxy)
+                }
+                .onAppear {
+                    layout.scrollToContentY = { y in
+                        // `scrollTo(y:)` also moves x by the page inset on a wide page.
+                        withoutAnimation { position.scrollTo(point: CGPoint(x: 0, y: y)) }
+                    }
+                    #if DEBUG
+                    SnapshotDriver.shared.midScroll = { [layout] id, y in
+                        proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: y))
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(150))
+                            layout.scrollingEnded()
+                        }
+                    }
+                    #endif
                 }
         }
     }
@@ -142,6 +174,11 @@ struct ReaderView: View {
                 ForEach(blocks) { block in
                     PrayerBlockView(block: block, nusach: nusach, selection: $selectedParagraph) { Task { await load(block: block) } }
                         .id(block.id)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(ReaderLayout.space)) } action: { frame in
+                            layout.record(block.id, frame: frame)
+                        }
+                        .onAppear { layout.appeared(block.id) }
+                        .onDisappear { layout.disappeared(block.id) }
                 }
                 attribution
                     .frame(maxWidth: panes.spread?.left ?? .infinity)
@@ -155,9 +192,62 @@ struct ReaderView: View {
             .padding(.bottom, 40)
             .environment(\.readerWidth, width)
             .environment(\.readerSpread, panes.spread)
+            .coordinateSpace(.named(ReaderLayout.space))
         }
-        .scrollPosition(id: $currentPrayer, anchor: .top)
+        .scrollPosition($position, anchor: .top)
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, top in
+            layout.scrolled(readableTop: top)
+        }
+        .onScrollPhaseChange { _, phase in
+            layout.isScrolling = phase.isScrolling
+            if phase == .idle {
+                layout.scrollingEnded()
+                if jumpTask == nil, let top = layout.prayerAtTop() { activePrayer = top }
+            }
+        }
+        .onChange(of: panes.text.size) { holdReadingPosition() }
         .softScrollEdges()
+    }
+
+    /// Scrolls to a prayer's heading and keeps correcting until it is measured there.
+    ///
+    /// The first scroll lands by estimated heights; the prayers around the target are
+    /// then laid out for real and usually move it. `position` carries the target's id,
+    /// so SwiftUI re-anchors to it, not to the prayer the reader had scrolled to before.
+    private func jump(to id: String, proxy: ScrollViewProxy) {
+        jumpTask?.cancel()
+        layout.unpin()
+        activePrayer = id
+        withoutAnimation { position.scrollTo(id: id, anchor: .top) }
+        jumpTask = Task { @MainActor in
+            var previous: CGFloat?
+            for _ in 0..<15 {
+                try? await Task.sleep(for: .milliseconds(60))
+                if Task.isCancelled { return }
+                if let offset = layout.offset(of: id) {
+                    // At the top, or as close as the end of the service allows.
+                    if abs(offset) < 1 || previous.map({ abs($0 - offset) < 0.5 }) == true { break }
+                    previous = offset
+                } else {
+                    previous = nil
+                }
+                withoutAnimation { proxy.scrollTo(id, anchor: .top) }
+            }
+            layout.landed(on: id)
+            jumpTask = nil
+        }
+    }
+
+    /// Text is about to be laid out again under the reader: keep the same lines at the top.
+    private func holdReadingPosition() {
+        layout.pin()
+        relayoutTask?.cancel()
+        relayoutTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            if Task.isCancelled { return }
+            layout.unpin()
+            relayoutTask = nil
+        }
     }
 
     /// The page opposite the text on an open Duo, or the flat half on a table:
@@ -175,7 +265,7 @@ struct ReaderView: View {
             if blocks.count > 1 {
                 Section {
                     ForEach(blocks) { block in
-                        let active = currentPrayer == block.id
+                        let active = (activePrayer ?? blocks.first?.id) == block.id
                         Button { jumpTarget = block.id } label: {
                             HStack {
                                 Text(block.node.title)
@@ -283,6 +373,25 @@ struct ReaderView: View {
             blocks[index].state = .failed(error.localizedDescription)
         }
     }
+}
+
+private struct Typesetting: Equatable {
+    var scale: Double
+    var lineSpacing: Double
+    var hebrewFont: String
+    var englishFont: String
+    var vowels: Bool
+    var cantillation: Bool
+    var mode: LanguageMode
+    var layout: BilingualLayout
+}
+
+/// Programmatic scrolls jump: an animated scroll across unmeasured prayers would run
+/// on estimated heights.
+@MainActor private func withoutAnimation(_ body: () -> Void) {
+    var transaction = Transaction(animation: nil)
+    transaction.disablesAnimations = true
+    withTransaction(transaction, body)
 }
 
 /// Snapshot driver hooks; compile to nothing in Release.

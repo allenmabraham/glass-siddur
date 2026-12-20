@@ -5,6 +5,8 @@ struct TypographySheet: View {
     @Environment(ReadingSettings.self) private var settings
     @Environment(DeviceContext.self) private var device
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.layoutDirection) private var direction
+    @State private var previewHeight: CGFloat = 0
 
     private let previewHebrew = "<b>מוֹדֶה אֲנִי</b> לְפָנֶֽיךָ מֶֽלֶךְ חַי וְקַיָּם, שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי בְּחֶמְלָה, רַבָּה אֱמוּנָתֶֽךָ."
     private let previewEnglish = "<b>I give thanks</b> before You, living and eternal King, for You have returned my soul within me with compassion; abundant is Your faithfulness."
@@ -12,17 +14,31 @@ struct TypographySheet: View {
     var body: some View {
         @Bindable var settings = settings
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 22) {
-                    preview
-                    sizeControls
-                    fontPicker(title: "Hebrew typeface", sample: "אבג", choices: FontCatalog.hebrew, selection: $settings.hebrewFontID)
-                    fontPicker(title: "English typeface", sample: "Aa", choices: FontCatalog.english, selection: $settings.englishFontID)
-                    layoutControls
-                    hebrewControls
+            FoldReader(inset: 0) { arrangement in
+                // The preview and size controls stay put; at the largest sizes the preview
+                // scrolls inside its own card instead of pushing the slider off the sheet.
+                // On an open Duo they take the left page and the rest the right.
+                if case .spread(let pages) = arrangement {
+                    HStack(alignment: .top, spacing: pages.gutter) {
+                        VStack(spacing: 14) {
+                            preview
+                            sizeControls
+                        }
+                        .frame(width: pages.left)
+                        .environment(\.layoutDirection, direction)
+                        options.frame(width: pages.right)
+                            .environment(\.layoutDirection, direction)
+                    }
+                    .environment(\.layoutDirection, .leftToRight)
+                } else {
+                    VStack(spacing: 14) {
+                        preview
+                        sizeControls
+                        options
+                    }
                 }
-                .padding(20)
             }
+            .padding(.top, 8)
             .background(Backdrop(style: .reader))
             .navigationTitle("Text")
             .inlineTitle()
@@ -38,16 +54,46 @@ struct TypographySheet: View {
                 }
             }
         }
+        .readerTheme()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }
 
+    private var options: some View {
+        @Bindable var settings = settings
+        return ScrollView {
+            VStack(spacing: 22) {
+                fontPicker(title: "Hebrew typeface", sample: "אבג", choices: FontCatalog.hebrew, selection: $settings.hebrewFontID)
+                fontPicker(title: "English typeface", sample: "Aa", choices: FontCatalog.english, selection: $settings.englishFontID)
+                layoutControls
+                hebrewControls
+                tips
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 8)
+            .padding(.bottom, 20)
+        }
+        .softScrollEdges()
+    }
+
     private var preview: some View {
         SurfaceCard(padding: 18) {
-            ParagraphRow(paragraph: PrayerParagraph(index: 0, hebrewHTML: previewHebrew, englishHTML: previewEnglish), nusach: .ashkenaz)
-                .environment(\.readerWidth, 340)
+            ScrollView {
+                ParagraphRow(paragraph: PrayerParagraph(index: 0, hebrewHTML: previewHebrew, englishHTML: previewEnglish), nusach: .ashkenaz)
+                    .environment(\.readerWidth, 340)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { previewHeight = $0 }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: TypographySheet.previewHeight(natural: previewHeight))
         }
-        .animation(.snappy, value: settings.fontScale)
+        .padding(.horizontal, 20)
+        .accessibilityLabel("Preview")
+    }
+
+    /// The preview grows with the text up to a cap, then scrolls inside its card.
+    static let previewCap: CGFloat = 132
+    static func previewHeight(natural: CGFloat) -> CGFloat {
+        min(max(natural, 1), previewCap)
     }
 
     private var sizeControls: some View {
@@ -60,12 +106,17 @@ struct TypographySheet: View {
                         .font(.subheadline)
                     Slider(value: $settings.lineSpacing, in: 0.5...2.0, step: 0.1).accessibilityLabel("Line spacing")
                 }
-                Text("Tips: pinch the page to resize text. Tap any paragraph to highlight it with its translation; in Hebrew-only mode a tap reveals the English underneath.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
+        .padding(.horizontal, 20)
+    }
+
+    private var tips: some View {
+        Text("Tips: pinch the page to resize text. Tap any paragraph to highlight it with its translation; in Hebrew-only mode a tap reveals the English underneath.")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
     }
 
     private func fontPicker(title: String, sample: String, choices: [FontChoice], selection: Binding<String>) -> some View {

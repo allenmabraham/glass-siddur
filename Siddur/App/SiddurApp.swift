@@ -33,3 +33,16 @@ extension ReaderTheme {
         }
     }
 }
+
+extension View {
+    /// Light, sepia or dark, for the root of a sheet: a presented sheet otherwise keeps
+    /// the scheme it was presented with until it is dismissed.
+    func readerTheme() -> some View { modifier(ReaderThemeModifier()) }
+}
+
+private struct ReaderThemeModifier: ViewModifier {
+    @Environment(ReadingSettings.self) private var settings
+    func body(content: Content) -> some View {
+        content.preferredColorScheme(settings.theme.colorScheme)
+    }
+}

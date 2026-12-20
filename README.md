@@ -1,6 +1,6 @@
 # Siddur
 
-A native iOS 26 siddur with Liquid Glass UI. Hebrew on the right, English on the left, every paragraph paired with its translation. Text comes from [Sefaria](https://www.sefaria.org).
+A native iOS 26 & iOS 27 siddur with Liquid Glass UI. Hebrew on the right, English on the left, every paragraph paired with its translation. Text comes from [Sefaria](https://www.sefaria.org).
 
 ## Features
 
@@ -47,7 +47,7 @@ xcrun simctl io "iPhone Duo" screenshot --display=1 cover.png   # --display=3 is
 
 ## Screenshots
 
-Captured on the iPhone 17 Pro simulator, iOS 26.5 (`docs/screenshots`). Also verified on iOS 27.0 with Xcode 27 RC on iPhone 18 Pro (`docs/screenshots/ios27-iphone18pro`) and iPad Pro 11-inch (`docs/screenshots/ios27-ipadpro11`): the Xcode 27 build has no code warnings, and none of the SwiftUI APIs used are deprecated in iOS 27.
+Captured on the iPhone 17 Pro simulator, iOS 26.5 (`docs/screenshots`). Verified on iOS 27.0 and iOS 27.2 with Xcode 27.2 on iPhone 18 Pro (`docs/screenshots/ios27-iphone18pro`) and iPad Pro 11-inch (`docs/screenshots/ios27-ipadpro11`): both Debug and Release builds compile with zero code warnings, and all SwiftUI/UIKit APIs are up to date for iOS 27.2.
 
 | Today | Reader (paired) | Tap to reveal |
 |---|---|---|
@@ -55,7 +55,7 @@ Captured on the iPhone 17 Pro simulator, iOS 26.5 (`docs/screenshots`). Also ver
 
 ## Building
 
-Requires Xcode 26 or 27 (iOS 26 SDK or later) for Liquid Glass APIs; the iPhone Duo layouts need the iOS 27.1 SDK (Xcode 27.1 beta) and compile out on older SDKs. Deployment target is iOS 26.0, so one build runs on iOS 26 and 27.
+Requires Xcode 26 or 27 (iOS 26 SDK or later) for Liquid Glass APIs; iOS 27 enhancements (reader toolbar minimization, reduced-resource backdrop pausing, iOS 27 Search bar placement) and iPhone Duo layouts compile out cleanly on older SDKs. Deployment target is iOS 26.0, so one build runs on iOS 26 and iOS 27.2.
 
 ```sh
 brew install xcodegen      # only if you edit project.yml
@@ -63,15 +63,15 @@ xcodegen generate          # regenerates Siddur.xcodeproj
 open Siddur.xcodeproj
 ```
 
-Select the Siddur scheme, pick an iPhone running iOS 26, and run. Set your team under Signing & Capabilities for a device build.
+Select the Siddur scheme, pick an iPhone running iOS 26 or 27, and run. Set your team under Signing & Capabilities for a device build.
 
 ## Building and testing from the command line
 
 ```sh
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export DEVELOPER_DIR=/Applications/Xcode-27.2.app/Contents/Developer
 xcodebuild -project Siddur.xcodeproj -scheme Siddur -configuration Debug \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
-xcrun simctl boot "iPhone 17 Pro"; xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Siddur.app
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
+xcrun simctl boot "iPhone 18 Pro"; xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/Siddur.app
 xcrun simctl launch booted com.rowshr.siddur
 ```
 
@@ -80,6 +80,7 @@ xcrun simctl launch booted com.rowshr.siddur
 `Siddur/Debug/SnapshotDriver.swift` (Debug builds only) walks every screen when the app is launched with `SIDDUR_SNAPSHOT_DIR` set. On iOS it writes `<name>.ready` markers into that directory and waits for `<name>.done`, so a shell loop can take the screenshots:
 
 ```sh
+setopt nullglob 2>/dev/null || shopt -s nullglob
 DIR="$(xcrun simctl get_app_container booted com.rowshr.siddur data)/tmp/snap"; mkdir -p "$DIR"
 SIMCTL_CHILD_SIDDUR_SNAPSHOT_DIR="$DIR" xcrun simctl launch --terminate-running-process booted com.rowshr.siddur
 while [ ! -e "$DIR/ALL-DONE" ]; do

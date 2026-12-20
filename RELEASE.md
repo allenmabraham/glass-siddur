@@ -3,16 +3,18 @@
 ## One-time setup
 
 1. An Apple Developer Program membership ($99/year) and, in App Store Connect, a new app record: name "Siddur", bundle ID `com.rowshr.siddur`, SKU `siddur-ios`, primary language English.
-2. In Xcode (27.1 or newer: the iPhone Duo layouts need the iOS 27.1 SDK), sign in with the Apple ID under Settings → Accounts, then in the project's Signing & Capabilities tab pick the team. Automatic signing creates the certificates and profiles. Put the team ID in `ExportOptions.plist` (see below).
+2. In Xcode (27.2 or newer; iPhone Duo layouts require the iOS 27.1 SDK or later), sign in with the Apple ID under Settings → Accounts, then in the project's Signing & Capabilities tab pick the team. Automatic signing creates the certificates and profiles. Put the team ID in `ExportOptions.plist` (see below).
 
 ## Each release
 
 1. Bump `CFBundleShortVersionString` and `CFBundleVersion` in `project.yml`, then `xcodegen generate`.
-2. Verify: Release builds without warnings, the privacy manifest and icons are in the bundle:
+2. Verify: Release builds without warnings, unit tests pass, and the privacy manifest and icons are in the bundle:
    ```sh
-   export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer   # the 27.1 Xcode
+   export DEVELOPER_DIR=/Applications/Xcode-27.2.app/Contents/Developer
    xcodebuild -project Siddur.xcodeproj -scheme Siddur -configuration Release \
      -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+   xcodebuild -project Siddur.xcodeproj -scheme Siddur -configuration Debug \
+     -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
    ```
 3. Archive and upload, either from Xcode (Product → Archive → Distribute App → App Store Connect → Upload) or from the command line:
    ```sh

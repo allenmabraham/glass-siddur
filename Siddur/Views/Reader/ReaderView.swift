@@ -20,7 +20,8 @@ struct ReaderView: View {
     @State private var blocks: [PrayerBlock] = []
     @State private var showTypography = false
     @State private var pinchBase: Double?
-    @State private var position = ScrollPosition(idType: String.self)
+    @State private var currentPrayer: String?
+    @State private var jumpTarget: String?
     @State private var selectedParagraph: String?
 
     /// Margin at the outer edges of a page and on either side of the crease.
@@ -84,7 +85,7 @@ struct ReaderView: View {
                 if blocks.count > 1 {
                     Menu {
                         ForEach(blocks) { block in
-                            Button(block.node.title) { jump(to: block.id) }
+                            Button(block.node.title) { jumpTarget = block.id }
                         }
                     } label: {
                         Label("Jump to", systemImage: "list.bullet")
@@ -110,7 +111,7 @@ struct ReaderView: View {
         .task(id: node.id) { await loadAll() }
         #if DEBUG
         .onChange(of: SnapshotDriver.shared.jumpTarget) { _, target in
-            if let target { jump(to: target) }
+            jumpTarget = target
         }
         #endif
         .modifier(SnapshotHooks(showTypography: $showTypography, selection: $selectedParagraph))
@@ -119,15 +120,18 @@ struct ReaderView: View {
 
     // MARK: - Arrangements
 
-    private func jump(to id: String) {
-        // A long animated scroll uses estimated heights for off-screen prayers.
-        // Jump directly to the heading, even when dismissing the toolbar menu.
-        var transaction = Transaction(animation: nil)
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { position.scrollTo(id: id, anchor: .top) }
+    private func page(_ panes: ReadingArrangement.Panes) -> some View {
+        ScrollViewReader { proxy in
+            prayerScroll(panes)
+                .onChange(of: jumpTarget) { _, target in
+                    guard let target else { return }
+                    proxy.scrollTo(target, anchor: .top)
+                    jumpTarget = nil
+                }
+        }
     }
 
-    private func page(_ panes: ReadingArrangement.Panes) -> some View {
+    private func prayerScroll(_ panes: ReadingArrangement.Panes) -> some View {
         let maxWidth: CGFloat = panes.spread == nil ? 760 : .infinity
         let width = max(0, min(maxWidth, panes.text.width - 2 * pageInset))
         return ScrollView {
@@ -152,7 +156,7 @@ struct ReaderView: View {
             .environment(\.readerWidth, width)
             .environment(\.readerSpread, panes.spread)
         }
-        .scrollPosition($position, anchor: .top)
+        .scrollPosition(id: $currentPrayer, anchor: .top)
         .softScrollEdges()
     }
 
@@ -171,8 +175,8 @@ struct ReaderView: View {
             if blocks.count > 1 {
                 Section {
                     ForEach(blocks) { block in
-                        let active = position.viewID(type: String.self) == block.id
-                        Button { jump(to: block.id) } label: {
+                        let active = currentPrayer == block.id
+                        Button { jumpTarget = block.id } label: {
                             HStack {
                                 Text(block.node.title)
                                 Spacer()

@@ -22,21 +22,23 @@ struct HomeView: View {
                 case .spread(let pages):
                     // Scroll the service index without losing the current prayer.
                     HStack(spacing: pages.gutter - 2 * pageInset) {
-                        today(moment, includeServices: false)
+                        today(moment, includeServices: false, includePickers: true)
                             .frame(width: pages.left + 2 * pageInset)
                             .environment(\.layoutDirection, direction)
-                        serviceIndex(moment)
+                        serviceIndex(moment, includePickers: false)
                             .frame(width: pages.right + 2 * pageInset)
                             .environment(\.layoutDirection, direction)
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 case .tabletop(let top, let gap):
+                    // The pickers are controls: below the fold, leaving Continue in view above it.
                     VStack(spacing: gap) {
-                        today(moment, includeServices: false).frame(height: top)
-                        serviceIndex(moment)
+                        today(moment, includeServices: false, includePickers: false).frame(height: top)
+                        serviceIndex(moment, includePickers: true)
                     }
+                    .toolbarTitleDisplayMode(.inline)
                 case .page:
-                    today(moment, includeServices: true)
+                    today(moment, includeServices: true, includePickers: true)
                 }
             }
             .navigationSubtitle("\(moment.weekdayName) · \(moment.hebrewDateEnglish)")
@@ -60,17 +62,11 @@ struct HomeView: View {
         .modifier(HomeSnapshotHooks(showSettings: $showSettings))
     }
 
-    private func today(_ moment: JewishClock.Moment, includeServices: Bool) -> some View {
-        @Bindable var settings = settings
-        return ScrollView {
+    private func today(_ moment: JewishClock.Moment, includeServices: Bool, includePickers: Bool) -> some View {
+        ScrollView {
             VStack(spacing: 18) {
                 NowCard(moment: moment, nusach: settings.nusach)
-                VStack(spacing: 12) {
-                    if settings.nusach.hasEnglish {
-                        LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
-                    }
-                    NusachPicker(nusach: $settings.nusach)
-                }
+                if includePickers { pickers }
                 continueCardIfAny
                 if includeServices { servicesGrid(moment: moment) }
                 browseAll
@@ -82,8 +78,25 @@ struct HomeView: View {
         }
     }
 
-    private func serviceIndex(_ moment: JewishClock.Moment) -> some View {
+    private var pickers: some View {
+        @Bindable var settings = settings
+        return VStack(spacing: 12) {
+            if settings.nusach.hasEnglish {
+                LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
+            }
+            NusachPicker(nusach: $settings.nusach)
+        }
+    }
+
+    private func serviceIndex(_ moment: JewishClock.Moment, includePickers: Bool) -> some View {
         List {
+            if includePickers {
+                Section {
+                    pickers
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
             Section {
                 serviceRows([.shacharit, .mincha, .maariv, .bedtimeShema], current: moment.slot)
             } header: {

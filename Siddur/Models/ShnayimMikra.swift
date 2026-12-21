@@ -96,6 +96,12 @@ struct ReadingSegment: Hashable, Sendable {
     var anchor: String { Self.anchor(parsha: parsha, aliyah: aliyah) }
 
     static func anchor(parsha: Int, aliyah: Int) -> String { "a\(parsha).\(aliyah)" }
+
+    /// False for the part of an aliyah that a perek cuts off: reading it doesn't finish the aliyah.
+    var isWholeAliyah: Bool { ChumashLibrary.parsha(parsha)?.aliyot[safe: aliyah] == range }
+
+    /// Whether reading this segment in `mode` can be marked as Shnayim Mikra done.
+    func recordsProgress(in mode: ShnayimMikraMode) -> Bool { mode.countsAsShnayimMikra && isWholeAliyah }
 }
 
 /// One row of the reader, in reading order.
@@ -191,6 +197,40 @@ enum ShnayimMikraPlan {
         return lines
     }
 
+    /// The line in `newLines` that reads the same place as `id` did in `oldLines`, so a change
+    /// of structure keeps the reader at the same pasuk. A verse maps to its first occurrence,
+    /// a pass banner to the verse it introduces, and the end of an aliyah to its last verse.
+    static func line(equivalentTo id: String, in oldLines: [ChumashLine], to newLines: [ChumashLine]) -> String? {
+        if newLines.contains(where: { $0.id == id }), oldLines.first(where: { $0.id == id })?.kind == newLines.first(where: { $0.id == id })?.kind {
+            return id
+        }
+        guard let index = oldLines.firstIndex(where: { $0.id == id }) else { return nil }
+        let forward = oldLines[index...]
+        let backward = oldLines[...index].reversed()
+        let candidates: [ChumashLine] = switch oldLines[index].kind {
+        case .completion: Array(backward)
+        case .pass: Array(forward) + Array(backward)
+        default: Array(forward)
+        }
+        for line in candidates {
+            switch line.kind {
+            case .verse(let ref, _, _):
+                if let match = newLines.first(where: { if case .verse(ref, _, _) = $0.kind { true } else { false } }) {
+                    return match.id
+                }
+            case .aliyahHeading(let segment, _):
+                if let match = newLines.first(where: { $0.id == segment.anchor }) { return match.id }
+            case .chapterHeading(let book, let chapter):
+                if let match = newLines.first(where: { if case .chapterHeading(book, chapter) = $0.kind { true } else { false } }) {
+                    return match.id
+                }
+            case .pass, .completion:
+                continue
+            }
+        }
+        return nil
+    }
+
     /// How many times each verse's Mikra and Onkelos appear: (2, 1) for every Shnayim Mikra structure.
     static func counts(in lines: [ChumashLine]) -> [VerseRef: (mikra: Int, onkelos: Int)] {
         var out: [VerseRef: (mikra: Int, onkelos: Int)] = [:]
@@ -207,4 +247,18 @@ enum ShnayimMikraPlan {
         }
         return out
     }
+}
+
+/// The line a resize keeps in place. Lines move as the text reflows, so the one at the top
+/// mid-gesture is a symptom of the resize, not a choice: hold the line from before the first
+/// step until the resizing stops.
+struct ReadingAnchor: Equatable {
+    private(set) var line: String?
+
+    mutating func hold(_ current: String?) -> String? {
+        line = line ?? current
+        return line
+    }
+
+    mutating func release() { line = nil }
 }

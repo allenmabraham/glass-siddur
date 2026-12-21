@@ -14,8 +14,7 @@ struct ChumashHomeView: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
-            let moment = JewishClock(now: context.date, location: settings.useLocation ? location.coordinate : nil).moment()
-            let week = chumash.calendar.week(containing: moment.hebrewDay)
+            let week = chumash.currentWeek(now: context.date, location: settings.useLocation ? location.coordinate : nil)
             GeometryReader { proxy in
                 switch ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, inset: pageInset) {
                 case .spread(let pages):
@@ -30,8 +29,8 @@ struct ChumashHomeView: View {
                     .environment(\.layoutDirection, .leftToRight)
                 case .tabletop(let top, let gap):
                     VStack(spacing: gap) {
-                        overview(week, includeBooks: false).frame(height: top)
-                        bookIndex(week)
+                        tabletopWeek(week).frame(height: top)
+                        tabletopBooks(week)
                     }
                 case .page:
                     overview(week, includeBooks: true)
@@ -80,9 +79,39 @@ struct ChumashHomeView: View {
         }
     }
 
+    /// The upper half on a table: this week, with where reading stopped beside it.
+    private func tabletopWeek(_ week: ParshaCalendar.Week) -> some View {
+        ScrollView {
+            HStack(alignment: .top, spacing: 14) {
+                WeeklyParshaCard(week: week, compact: true)
+                    .frame(maxWidth: .infinity)
+                if progress.resumePlace(besides: week) != nil {
+                    continueCard(week).frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.horizontal, pageInset)
+            .padding(.vertical, 6)
+        }
+    }
+
+    private func tabletopBooks(_ week: ParshaCalendar.Week) -> some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                structureCard
+                ForEach(ChumashLibrary.books.indices, id: \.self) { book in
+                    BookCard(book: book, week: week)
+                }
+                ChumashAttribution()
+            }
+            .padding(.horizontal, pageInset)
+            .padding(.top, 6)
+            .padding(.bottom, 32)
+        }
+    }
+
     /// Picks up a passage opened outside this week's parsha, e.g. a perek or another week.
     @ViewBuilder private func continueCard(_ week: ParshaCalendar.Week) -> some View {
-        if let place = progress.lastPlace, place.passage != .parsha(week.parshiyot.first ?? -1) || week.parshiyot.count > 1 {
+        if let place = progress.resumePlace(besides: week) {
             NavigationLink(value: Route.chumash(place.passage, focus: place.anchor)) {
                 SurfaceCard(padding: 16, cornerRadius: 22) {
                     HStack(spacing: 14) {

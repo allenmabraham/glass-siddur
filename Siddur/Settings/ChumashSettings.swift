@@ -1,3 +1,4 @@
+import CoreLocation
 import Foundation
 import Observation
 
@@ -67,9 +68,17 @@ final class ChumashSettings {
         }
     }
 
-    /// This week's reading, the Hebrew day turning at an approximate sunset.
-    func currentWeek(now: Date = .now) -> ParshaCalendar.Week {
-        calendar.week(containing: JewishClock(now: now).moment().hebrewDay)
+    func name(ofAliyah aliyah: Int) -> String { englishNames ? Aliyah.englishName(aliyah) : Aliyah.hebrewName(aliyah) }
+
+    /// This week's reading. The Hebrew day turns at sunset: the local sunset when the
+    /// reader has allowed location, as on the Today screen, or an approximate one otherwise.
+    func currentWeek(now: Date = .now, location: CLLocationCoordinate2D? = ChumashSettings.clockLocation) -> ParshaCalendar.Week {
+        calendar.week(containing: JewishClock(now: now, location: location).moment().hebrewDay)
+    }
+
+    /// The location the app's clock uses: the device's, when the reader allows it.
+    static var clockLocation: CLLocationCoordinate2D? {
+        ReadingSettings.shared.useLocation ? LocationService.shared.coordinate : nil
     }
 
     private func save(_ key: String, _ value: Any) { defaults.set(value, forKey: key) }
@@ -143,14 +152,23 @@ final class ShnayimMikraProgress {
     }
 
     /// Marks (or clears) every segment at once, e.g. at the end of a whole-parsha reading.
+    /// Only whole aliyot count: a perek that ends mid-aliyah leaves that aliyah as it was.
     func setComplete(_ done: Bool, segments: [ReadingSegment], cycle: Int) {
-        for segment in segments {
+        for segment in segments where segment.isWholeAliyah {
             let key = Self.key(segment.parsha, cycle)
             var set = completed[key] ?? []
             if done { set.insert(segment.aliyah) } else { set.remove(segment.aliyah) }
             completed[key] = set.isEmpty ? nil : set
         }
         persist(keepingFrom: cycle - 1)
+    }
+
+    /// Where reading last stopped, unless that is this week's reading itself, which the
+    /// weekly card already continues. Either parsha of a joined week counts as this week's.
+    func resumePlace(besides week: ParshaCalendar.Week) -> Place? {
+        guard let lastPlace else { return nil }
+        if case .parsha(let number) = lastPlace.passage, week.parshiyot.contains(number) { return nil }
+        return lastPlace
     }
 
     func remember(_ place: Place) {

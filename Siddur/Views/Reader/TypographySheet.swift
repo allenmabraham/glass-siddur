@@ -1,30 +1,48 @@
 import SwiftUI
 
+/// The passage the typography preview shows: a siddur paragraph, or a pasuk with nikud and
+/// ta'amim when the sheet is opened from the Chumash.
+struct TypographySample: Equatable {
+    let hebrew: String
+    let english: String
+
+    static let siddur = TypographySample(
+        hebrew: "<b>מוֹדֶה אֲנִי</b> לְפָנֶֽיךָ מֶֽלֶךְ חַי וְקַיָּם, שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי בְּחֶמְלָה, רַבָּה אֱמוּנָתֶֽךָ.",
+        english: "<b>I give thanks</b> before You, living and eternal King, for You have returned my soul within me with compassion; abundant is Your faithfulness."
+    )
+    static let bereshit = TypographySample(
+        hebrew: "בְּרֵאשִׁ֖ית בָּרָ֣א אֱלֹהִ֑ים אֵ֥ת הַשָּׁמַ֖יִם וְאֵ֥ת הָאָֽרֶץ׃",
+        english: "In the beginning God created the heavens and the earth."
+    )
+}
+
 /// Text size, fonts, spacing, layout and nikud controls with a live preview.
 struct TypographySheet: View {
+    var sample: TypographySample = .siddur
     @Environment(ReadingSettings.self) private var settings
     @Environment(DeviceContext.self) private var device
     @Environment(\.dismiss) private var dismiss
 
-    private let previewHebrew = "<b>מוֹדֶה אֲנִי</b> לְפָנֶֽיךָ מֶֽלֶךְ חַי וְקַיָּם, שֶׁהֶחֱזַֽרְתָּ בִּי נִשְׁמָתִי בְּחֶמְלָה, רַבָּה אֱמוּנָתֶֽךָ."
-    private let previewEnglish = "<b>I give thanks</b> before You, living and eternal King, for You have returned my soul within me with compassion; abundant is Your faithfulness."
-
     var body: some View {
         @Bindable var settings = settings
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 22) {
-                    preview
-                    sizeControls
-                    fontPicker(title: "Hebrew typeface", sample: "בָּרָ֣א", choices: FontCatalog.hebrew, selection: $settings.hebrewFontID)
-                    fontPicker(title: "English typeface", sample: "Aa", choices: FontCatalog.english, selection: $settings.englishFontID)
-                    layoutControls
-                    hebrewControls
+            CreaseReader { pages in
+                Group {
+                    if let pages {
+                        HStack(alignment: .top, spacing: pages.gutter) {
+                            page { preview; sizeControls; layoutControls }
+                                .frame(width: pages.left)
+                            page { typefaces; hebrewControls }
+                                .frame(width: pages.right)
+                        }
+                        .environment(\.layoutDirection, .leftToRight)
+                    } else {
+                        page { preview; sizeControls; typefaces; layoutControls; hebrewControls }
+                    }
                 }
-                .padding(20)
+                .navigationTitle(pages == nil ? "Text" : "")
             }
             .background(Backdrop(style: .reader))
-            .navigationTitle("Text")
             .inlineTitle()
             .toolbar {
                 HorizontalBarOnly {
@@ -42,9 +60,21 @@ struct TypographySheet: View {
         .presentationDragIndicator(.visible)
     }
 
+    private func page(@ViewBuilder _ content: () -> some View) -> some View {
+        ScrollView {
+            VStack(spacing: 22, content: content).padding(20)
+        }
+    }
+
+    @ViewBuilder private var typefaces: some View {
+        @Bindable var settings = settings
+        fontPicker(title: "Hebrew typeface", sample: "בָּרָ֣א", choices: FontCatalog.hebrew, selection: $settings.hebrewFontID)
+        fontPicker(title: "English typeface", sample: "Aa", choices: FontCatalog.english, selection: $settings.englishFontID)
+    }
+
     private var preview: some View {
         SurfaceCard(padding: 18) {
-            ParagraphRow(paragraph: PrayerParagraph(index: 0, hebrewHTML: previewHebrew, englishHTML: previewEnglish), nusach: .ashkenaz)
+            ParagraphRow(paragraph: PrayerParagraph(index: 0, hebrewHTML: sample.hebrew, englishHTML: sample.english), nusach: .ashkenaz)
                 .environment(\.readerWidth, 340)
         }
         .animation(.snappy, value: settings.fontScale)

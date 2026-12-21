@@ -171,7 +171,8 @@ struct ChumashVerseView: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    Text("רש״י").font(settings.hebrewFont.font(size: 14).weight(.semibold))
+                    // System Hebrew, whose gershayim are clean in every typeface setting.
+                    Text("רש״י").font(.system(size: 14, weight: .semibold))
                     Text(open ? "Hide" : "\(max(verse?.rashiHebrew.count ?? 0, verse?.rashiEnglish.count ?? 0))")
                         .font(.caption2.weight(.semibold).monospacedDigit())
                     Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption2.weight(.bold))
@@ -260,6 +261,32 @@ struct ColumnHeading<Hebrew: View, English: View>: View {
                 hebrew.frame(width: right).environment(\.layoutDirection, .rightToLeft)
             }
             .environment(\.layoutDirection, .leftToRight)
+        }
+    }
+}
+
+extension View {
+    /// Centers a row over the Hebrew column when the reader has two, so nothing straddles the
+    /// gutter (on an open Duo, the crease); across the page otherwise.
+    func inHebrewColumn(_ columns: VerseColumns) -> some View {
+        modifier(HebrewColumnPlacement(columns: columns))
+    }
+}
+
+private struct HebrewColumnPlacement: ViewModifier {
+    let columns: VerseColumns
+    @Environment(\.layoutDirection) private var direction
+
+    func body(content: Content) -> some View {
+        switch columns {
+        case .stacked:
+            content.frame(maxWidth: .infinity)
+        case .columns(let left, let gutter, let right):
+            content
+                .frame(width: right)
+                .environment(\.layoutDirection, direction)
+                .padding(.leading, left + gutter)
+                .environment(\.layoutDirection, .leftToRight)
         }
     }
 }

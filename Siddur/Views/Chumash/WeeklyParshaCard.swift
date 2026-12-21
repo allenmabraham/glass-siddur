@@ -78,20 +78,16 @@ struct WeeklyParshaCard: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: compact ? 12 : 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(caption)
-                    .font(.caption.weight(.semibold))
-                    .textCase(.uppercase)
-                    .tracking(1)
-                    .foregroundStyle(.white.opacity(0.85))
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                Spacer(minLength: 8)
-                Text("שנים מקרא ואחד תרגום")
-                    .font(settings.hebrewFont.font(size: 14))
-                    .foregroundStyle(.white.opacity(0.8))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    captionText
+                    Spacer(minLength: 20)
+                    motto
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    captionText
+                    motto
+                }
             }
             HStack(alignment: .center, spacing: 16) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -151,6 +147,24 @@ struct WeeklyParshaCard: View {
         .shadow(color: .black.opacity(0.12), radius: 18, y: 8)
     }
 
+    private var captionText: some View {
+        Text(caption)
+            .font(.caption.weight(.semibold))
+            .textCase(.uppercase)
+            .tracking(1)
+            .foregroundStyle(.white.opacity(0.85))
+            .lineLimit(1)
+            .fixedSize()
+    }
+
+    private var motto: some View {
+        Text("שנים מקרא ואחד תרגום")
+            .font(settings.hebrewFont.font(size: 14))
+            .foregroundStyle(.white.opacity(0.8))
+            .lineLimit(1)
+            .fixedSize()
+    }
+
     private var continueButton: some View {
         NavigationLink(value: continueRoute) {
             Label(continueTitle, systemImage: fraction >= 1 ? "checkmark.seal.fill" : "book.fill")
@@ -193,7 +207,7 @@ struct WeeklyParshaCard: View {
     private var continueTitle: String {
         guard let next else { return "Completed" }
         if next.aliyah == 0 && next.parsha == week.parshiyot.first { return "Begin" }
-        return "Continue · \(Aliyah.hebrewName(next.aliyah))"
+        return "Continue · \(chumash.name(ofAliyah: next.aliyah))"
     }
 }
 

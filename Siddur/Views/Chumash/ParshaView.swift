@@ -5,25 +5,92 @@ struct ChumashBookView: View {
     let book: Int
     @Environment(ReadingSettings.self) private var settings
     @Environment(ChumashSettings.self) private var chumash
+    @Environment(\.layoutDirection) private var direction
+
+    private let pageInset: CGFloat = 18
+
+    /// Where a perek tile goes: that one chapter, by itself.
+    nonisolated static func route(book: Int, chapter: Int) -> Route {
+        .chumash(.chapter(book: book, chapter: chapter), focus: nil)
+    }
 
     var body: some View {
         let info = ChumashLibrary.books[safe: book]
         let week = chumash.currentWeek()
-        List {
-            Section {
-                ForEach(ChumashLibrary.parshiyot(inBook: book)) { parsha in
-                    NavigationLink(value: Route.parsha(parsha.number)) {
-                        ParshaRow(parsha: parsha, cycle: week.cycleYear, isThisWeek: week.parshiyot.contains(parsha.number))
-                    }
-                    .listRowBackground(Color.clear)
+        GeometryReader { proxy in
+            switch ReadingArrangement.resolve(size: proxy.size, folds: proxy.foldRegions, inset: pageInset) {
+            case .spread(let pages):
+                HStack(spacing: pages.gutter - 2 * pageInset) {
+                    scroll { parshiyot(week) }
+                        .frame(width: pages.left + 2 * pageInset)
+                        .environment(\.layoutDirection, direction)
+                    scroll { perakim(info) }
+                        .frame(width: pages.right + 2 * pageInset)
+                        .environment(\.layoutDirection, direction)
                 }
-            } header: {
-                SectionHeading(title: "Parshiyot", hebrew: "פרשיות")
+                .environment(\.layoutDirection, .leftToRight)
+            case .tabletop(let top, let gap):
+                VStack(spacing: gap) {
+                    scroll { perakim(info) }.frame(height: top)
+                    scroll { parshiyot(week) }
+                }
+            case .page:
+                scroll {
+                    parshiyot(week)
+                    perakim(info)
+                }
             }
-            Section {
+        }
+        .softScrollEdges()
+        .background(Backdrop(style: .home))
+        .navigationTitle(chumash.name(ofBook: book))
+        .navigationSubtitle(chumash.englishNames ? info?.heTitle ?? "" : "")
+        .inlineTitle()
+    }
+
+    private func scroll<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        ScrollView {
+            VStack(spacing: 18) { content() }
+                .padding(.horizontal, pageInset)
+                .padding(.top, 6)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 760)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func parshiyot(_ week: ParshaCalendar.Week) -> some View {
+        SurfaceCard(padding: 0, cornerRadius: 24) {
+            VStack(spacing: 0) {
+                SectionHeading(title: "Parshiyot", hebrew: "פרשיות")
+                    .padding(.horizontal, 16)
+                    .padding(.top, 14)
+                    .padding(.bottom, 6)
+                ForEach(ChumashLibrary.parshiyot(inBook: book)) { parsha in
+                    Divider().padding(.leading, 50)
+                    NavigationLink(value: Route.parsha(parsha.number)) {
+                        HStack(spacing: 12) {
+                            ParshaRow(parsha: parsha, cycle: week.cycleYear, isThisWeek: week.parshiyot.contains(parsha.number))
+                            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.bottom, 6)
+        }
+    }
+
+    private func perakim(_ info: ChumashBookInfo?) -> some View {
+        SurfaceCard(padding: 16, cornerRadius: 24) {
+            VStack(spacing: 12) {
+                SectionHeading(title: "Perakim", hebrew: "פרקים")
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 58), spacing: 8)], spacing: 8) {
                     ForEach(1...(info?.chapterCount ?? 1), id: \.self) { chapter in
-                        NavigationLink(value: Route.chumash(.chapter(book: book, chapter: chapter), focus: nil)) {
+                        NavigationLink(value: Self.route(book: book, chapter: chapter)) {
                             VStack(spacing: 0) {
                                 Text(HebrewNumeral.string(chapter))
                                     .font(settings.hebrewFont.font(size: 19))
@@ -39,19 +106,8 @@ struct ChumashBookView: View {
                         .accessibilityLabel("Chapter \(chapter)")
                     }
                 }
-                .padding(.vertical, 6)
-                .listRowBackground(Color.clear)
-            } header: {
-                SectionHeading(title: "Perakim", hebrew: "פרקים")
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
-        .softScrollEdges()
-        .background(Backdrop(style: .home))
-        .navigationTitle(chumash.name(ofBook: book))
-        .navigationSubtitle(chumash.englishNames ? info?.heTitle ?? "" : "")
-        .inlineTitle()
     }
 }
 
@@ -82,8 +138,8 @@ struct ParshaView: View {
                     .environment(\.layoutDirection, .leftToRight)
                 case .tabletop(let top, let gap):
                     VStack(spacing: gap) {
-                        scroll { header(info, cycle: week.cycleYear) }.frame(height: top)
-                        scroll { aliyot(info, cycle: week.cycleYear); structure }
+                        scroll { header(info, cycle: week.cycleYear); structure }.frame(height: top)
+                        scroll { aliyot(info, cycle: week.cycleYear) }
                     }
                 case .page:
                     scroll {
@@ -145,7 +201,7 @@ struct ParshaView: View {
             .accessibilityAddTraits(.isHeader)
             HStack(spacing: 12) {
                 NavigationLink(value: Route.chumash(.parsha(info.number), focus: next.flatMap { $0 == 0 ? nil : ReadingSegment.anchor(parsha: info.number, aliyah: $0) })) {
-                    Label(next == nil ? "Read again" : (done == 0 ? "Begin" : "Continue · \(Aliyah.hebrewName(next ?? 0))"), systemImage: "book.fill")
+                    Label(next == nil ? "Read again" : (done == 0 ? "Begin" : "Continue · \(chumash.name(ofAliyah: next ?? 0))"), systemImage: "book.fill")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                 }

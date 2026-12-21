@@ -58,6 +58,10 @@ struct RootView: View {
         #if DEBUG
         .task {
             let driver = SnapshotDriver.shared
+            if SnapshotDriver.auditDirectory != nil {
+                await driver.runAudit(controls: Controls(tab: $tab, todayPath: $todayPath, chumashPath: $chumashPath, libraryPath: $libraryPath))
+                return
+            }
             guard driver.isEnabled else { return }
             await driver.run(controls: Controls(tab: $tab, todayPath: $todayPath, chumashPath: $chumashPath, libraryPath: $libraryPath))
         }

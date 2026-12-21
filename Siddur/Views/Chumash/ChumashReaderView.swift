@@ -32,7 +32,7 @@ struct ChumashReaderView: View {
     @State private var showTypography = false
     @State private var pinchBase: Double?
     /// The row to keep at the top while text size changes, until the page settles.
-    @State private var zoomAnchor = ReadingAnchor()
+    @State private var zoomAnchor = ResizeAnchor()
     @State private var zoomSettle: Task<Void, Never>?
     @State private var scrollSettle: Task<Void, Never>?
     /// The row being scrolled to, and where it sits in the page, once it's laid out.

@@ -76,13 +76,13 @@ struct ParagraphRow: View {
             VStack(alignment: .trailing, spacing: 10) {
                 hebrewColumn.frame(maxWidth: .infinity, alignment: .trailing)
                 if isSelected && canReveal {
-                    revealed(englishColumn)
+                    revealed(englishColumn())
                 }
             }
         case .english:
             VStack(alignment: .leading, spacing: 10) {
                 if paragraph.hasEnglish {
-                    englishColumn.frame(maxWidth: .infinity, alignment: .leading)
+                    englishColumn().frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     hebrewColumn.frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -94,7 +94,7 @@ struct ParagraphRow: View {
             if let spread {
                 // An open Duo: English on the left page, Hebrew on the right, the crease between.
                 HStack(alignment: .top, spacing: spread.gutter) {
-                    englishColumn.padding(.trailing, 8).frame(width: spread.left, alignment: .topLeading)
+                    englishColumn(notesGap: true).padding(.trailing, 8).frame(width: spread.left, alignment: .topLeading)
                     hebrewColumn.padding(.leading, 8).frame(width: spread.right, alignment: .topTrailing)
                 }
                 .environment(\.layoutDirection, .leftToRight)
@@ -108,14 +108,14 @@ struct ParagraphRow: View {
         switch settings.resolvedLayout(forWidth: availableWidth) {
         case .sideBySide, .automatic:
             HStack(alignment: .top, spacing: 18) {
-                englishColumn.frame(maxWidth: .infinity, alignment: .topLeading)
+                englishColumn(notesGap: true).frame(maxWidth: .infinity, alignment: .topLeading)
                 hebrewColumn.frame(maxWidth: .infinity, alignment: .topTrailing)
             }
             .environment(\.layoutDirection, .leftToRight)
         case .stacked:
             VStack(alignment: .trailing, spacing: 8) {
                 hebrewColumn.frame(maxWidth: .infinity, alignment: .trailing)
-                englishColumn.frame(maxWidth: .infinity, alignment: .leading)
+                englishColumn().frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
@@ -145,14 +145,16 @@ struct ParagraphRow: View {
         }
     }
 
-    @ViewBuilder private var englishColumn: some View {
+    /// `notesGap`: the English sits in a column of its own, which would otherwise stand
+    /// empty beside a Hebrew-only passage.
+    @ViewBuilder private func englishColumn(notesGap: Bool = false) -> some View {
         if paragraph.hasEnglish {
             StyledText.english(paragraph.englishHTML, settings: settings)
                 .lineSpacing(settings.englishLineSpacing)
                 .multilineTextAlignment(isInstruction ? .center : .leading)
                 .frame(maxWidth: .infinity, alignment: isInstruction ? .center : .leading)
                 .environment(\.layoutDirection, .leftToRight)
-        } else if spread != nil && startsHebrewOnlyPassage {
+        } else if notesGap && startsHebrewOnlyPassage {
             Label("No English translation for this passage.", systemImage: "info.circle")
                 .font(.body)
                 .foregroundStyle(.primary)

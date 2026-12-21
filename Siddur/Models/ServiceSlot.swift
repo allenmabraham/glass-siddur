@@ -58,13 +58,13 @@ enum ServiceSlot: String, CaseIterable, Sendable, Identifiable {
         case .ashkenaz:
             switch self {
             case .shacharit: ["Weekday", "Shacharit"]
-            case .mincha: ["Weekday", "Minchah"]
+            case .mincha: ["Weekday", "Mincha"]
             case .maariv: ["Weekday", "Maariv"]
             case .kabbalatShabbat: ["Shabbat", "Kabbalat Shabbat"]
             case .shabbatMaariv: ["Shabbat", "Maariv"]
             case .shabbatShacharit: ["Shabbat", "Shacharit"]
             case .shabbatMusaf: ["Shabbat", "Musaf LeShabbat"]
-            case .shabbatMincha: ["Shabbat", "Minchah"]
+            case .shabbatMincha: ["Shabbat", "Mincha"]
             case .havdalah: ["Shabbat", "Havdalah"]
             case .bedtimeShema: ["Weekday", "Maariv", "Keri'at Shema al Hamita"]
             }

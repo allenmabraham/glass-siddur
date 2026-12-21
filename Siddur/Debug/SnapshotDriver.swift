@@ -23,6 +23,10 @@ final class SnapshotDriver {
     var searchQuery = ""
     var selectedRow: String?
     var jumpTarget: String?
+    /// The open reader's measurements, for `runAudit`.
+    @ObservationIgnored var reader: ReaderLayout?
+    /// Scrolls the open reader so a prayer's unit point lines up with the viewport's.
+    @ObservationIgnored var midScroll: ((String, Double) -> Void)?
 
     struct Scenario {
         let name: String

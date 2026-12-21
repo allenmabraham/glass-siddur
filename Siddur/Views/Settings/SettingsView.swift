@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(DeviceContext.self) private var device
     @Environment(ChumashSettings.self) private var chumash
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.layoutDirection) private var direction
 
     var body: some View {
         NavigationStack {
@@ -16,8 +17,10 @@ struct SettingsView: View {
                         HStack(spacing: pages.gutter) {
                             form { nusachSection; readingSection; timesSection }
                                 .frame(width: pages.left)
+                                .environment(\.layoutDirection, direction)
                             form { torahSection; offlineSection; aboutSection }
                                 .frame(width: pages.right)
+                                .environment(\.layoutDirection, direction)
                         }
                         .environment(\.layoutDirection, .leftToRight)
                     } else {
@@ -36,6 +39,7 @@ struct SettingsView: View {
                 }
             }
         }
+        .readerTheme()
     }
 
     private func form(@ViewBuilder _ content: () -> some View) -> some View {

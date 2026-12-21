@@ -252,7 +252,7 @@ enum ShnayimMikraPlan {
 /// The line a resize keeps in place. Lines move as the text reflows, so the one at the top
 /// mid-gesture is a symptom of the resize, not a choice: hold the line from before the first
 /// step until the resizing stops.
-struct ReadingAnchor: Equatable {
+struct ResizeAnchor: Equatable {
     private(set) var line: String?
 
     mutating func hold(_ current: String?) -> String? {

@@ -298,7 +298,7 @@ struct ChumashTests {
 
     @Test("Resizing holds the line from before the first step until it settles")
     func zoomAnchor() {
-        var anchor = ReadingAnchor()
+        var anchor = ResizeAnchor()
         #expect(anchor.hold(nil) == nil)
         #expect(anchor.hold("v0.49.5") == "v0.49.5")
         // Mid-resize the page reports whatever line reflowed to the top; the anchor stays.

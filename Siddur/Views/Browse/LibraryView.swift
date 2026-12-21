@@ -92,6 +92,7 @@ struct SearchView: View {
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
                 .overlay { emptyState(in: arrangement) }
+                .clearOfFold(arrangement, direction: direction)
             }
         }
         .onGeometryChange(for: Bool.self) { proxy in

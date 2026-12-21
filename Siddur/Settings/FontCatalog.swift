@@ -72,8 +72,8 @@ enum FontCatalog {
     static let hebrew: [FontChoice] = [
         // Ezra and Cardo have no Hebrew bold; Noto Serif's, with every mark, stands in.
         FontChoice(id: "he.ezra", displayName: "Ezra SIL", kind: .named("EzraSIL"), boldName: "NotoSerifHebrew-Regular_Bold", note: "Printed Tanakh", opticalScale: 0.88, boldOpticalScale: 0.95),
-        FontChoice(id: "he.noto", displayName: "Noto Serif", kind: .named("NotoSerifHebrew-Regular"), boldName: "NotoSerifHebrew-Regular_Bold", note: "Clear and light", opticalScale: 0.94),
-        FontChoice(id: "he.cardo", displayName: "Cardo", kind: .named("Cardo-Regular"), boldName: "NotoSerifHebrew-Regular_Bold", note: "Scholarly serif", boldOpticalScale: 0.95),
+        FontChoice(id: "he.noto", displayName: "Noto Serif", kind: .named("NotoSerifHebrew-Regular"), boldName: "NotoSerifHebrew-Regular_Bold", note: "Clear and light"),
+        FontChoice(id: "he.cardo", displayName: "Cardo", kind: .named("Cardo-Regular"), boldName: "NotoSerifHebrew-Regular_Bold", note: "Scholarly serif", opticalScale: 0.92, boldOpticalScale: 0.95),
         FontChoice(id: "he.frank", displayName: "Frank Ruhl", kind: .named("FrankRuhlLibre-Regular"), boldName: "FrankRuhlLibre-Regular_Bold", note: "Siddur face, no ta'amim", hasCantillation: false),
         FontChoice(id: "he.david", displayName: "David", kind: .named("DavidLibre-Regular"), boldName: "DavidLibre-Bold", note: "Israeli serif, no ta'amim", hasCantillation: false),
         FontChoice(id: "he.system", displayName: "SF Hebrew", kind: .system(design: .standard), note: "Modern"),

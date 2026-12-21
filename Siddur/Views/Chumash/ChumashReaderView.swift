@@ -35,6 +35,9 @@ struct ChumashReaderView: View {
     @State private var zoomAnchor = ReadingAnchor()
     @State private var zoomSettle: Task<Void, Never>?
     @State private var scrollSettle: Task<Void, Never>?
+    /// The row being scrolled to, and where it sits in the page, once it's laid out.
+    @State private var settling: String?
+    @State private var settlingOffset: CGFloat?
 
     private let pageInset: CGFloat = 20
     /// Width of the iPad sidebar, and the window width from which it appears.
@@ -126,7 +129,14 @@ struct ChumashReaderView: View {
                     LazyVStack(alignment: .leading, spacing: 10) {
                         header(columns)
                         ForEach(lines) { line in
-                            row(line, columns: columns).id(line.id)
+                            let tracked = line.id == settling
+                            row(line, columns: columns)
+                                .id(line.id)
+                                .onGeometryChange(for: CGFloat?.self) { geometry in
+                                    tracked ? geometry.frame(in: .scrollView).minY : nil
+                                } action: { offset in
+                                    if tracked, let offset { settlingOffset = offset }
+                                }
                         }
                         ChumashAttribution().frame(maxWidth: .infinity)
                     }
@@ -333,18 +343,25 @@ struct ChumashReaderView: View {
     }
 
     /// Brings `target` to the top of the page. A lazy stack places rows it hasn't laid out
-    /// yet by estimate, so one scroll can land short or long; scroll again once those rows
-    /// are measured, until the page reports the target at the top.
+    /// yet by estimate, so one scroll can land short or long; scroll again as those rows are
+    /// measured, until a scroll no longer moves the target.
     private func settle(at target: String, using proxy: ScrollViewProxy) {
         scrollSettle?.cancel()
+        settling = target
+        settlingOffset = nil
         scrollSettle = Task { @MainActor in
-            var landed = 0
-            for _ in 0..<12 {
+            defer {
+                if settling == target { settling = nil }
+                // A programmatic scroll doesn't update the scroll position's binding.
+                if !Task.isCancelled { currentLine = target }
+            }
+            var last: CGFloat?
+            for _ in 0..<24 {
                 proxy.scrollTo(target, anchor: .top)
-                try? await Task.sleep(for: .milliseconds(70))
+                try? await Task.sleep(for: .milliseconds(60))
                 guard !Task.isCancelled else { return }
-                landed = currentLine == target ? landed + 1 : 0
-                if landed == 2 { return }
+                if let now = settlingOffset, let last, abs(now - last) < 0.5 { return }
+                last = settlingOffset
             }
         }
     }
@@ -433,7 +450,7 @@ private struct CompletionRow: View {
                 }
             }
             if markable.count < segments.count, let partial = segments.first(where: { !$0.isWholeAliyah }) {
-                Text("\(Aliyah.englishName(partial.aliyah)) aliyah runs past this perek; mark it read from its parsha.")
+                Text("The \(Aliyah.englishName(partial.aliyah).lowercased()) aliyah is only partly in this perek; mark it read from its parsha.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

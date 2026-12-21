@@ -121,11 +121,24 @@ final class SnapshotDriver {
                 settings.theme = .light; settings.showVowels = true; settings.showCantillation = true; settings.fontScale = 1.6
             },
             Scenario(name: "c15-typography", wait: 2) { _ in settings.fontScale = 1; self.showTypography = true },
+            Scenario(name: "c15a-shevii-verse", wait: 3) { c in
+                self.showTypography = false; chumash.mode = .verse
+                c.chumashPath.wrappedValue = [.parsha(parsha), .chumash(.parsha(parsha), focus: ReadingSegment.anchor(parsha: parsha, aliyah: 6))]
+            },
+            Scenario(name: "c15b-shevii-aliyah", wait: 2.5) { _ in chumash.mode = .aliyah },
+            Scenario(name: "c15c-shevii-passage", wait: 2.5) { _ in chumash.mode = .passage },
+            Scenario(name: "c15d-shevii-study", wait: 2.5) { _ in chumash.mode = .study },
+            Scenario(name: "c15e-shevii-verse-again", wait: 2.5) { _ in chumash.mode = .verse },
+            Scenario(name: "c15f-zoom-in", wait: 2.5) { _ in settings.fontScale = 1.6 },
+            Scenario(name: "c15g-zoom-out", wait: 2.5) { _ in settings.fontScale = 1 },
             Scenario(name: "c16-perek", wait: 3) { c in
                 self.showTypography = false; chumash.mode = .verse; setLanguage(.hebrew)
                 c.chumashPath.wrappedValue = [.chumashBook(0), .chumash(.chapter(book: 0, chapter: 1), focus: nil)]
             },
-            Scenario(name: "c17-book", wait: 2) { c in c.chumashPath.wrappedValue = [.chumashBook(4)] },
+            Scenario(name: "c17-book", wait: 2) { c in c.chumashPath.wrappedValue = [.chumashBook(0)] },
+            Scenario(name: "c17a-perek-32", wait: 3) { c in
+                c.chumashPath.wrappedValue = [.chumashBook(0), ChumashBookView.route(book: 0, chapter: 32)]
+            },
             Scenario(name: "c18-settings", wait: 2) { c in
                 c.chumashPath.wrappedValue = []; c.tab.wrappedValue = .today; self.showSettings = true
             },

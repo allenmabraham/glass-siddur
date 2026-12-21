@@ -248,7 +248,125 @@ struct ChumashTests {
         #expect(ChumashPassage.chapter(book: 0, chapter: 32).parshaNumber == 6)
     }
 
+    @Test("A perek tile opens that one chapter")
+    func perekRoute() throws {
+        let route = ChumashBookView.route(book: 0, chapter: 32)
+        #expect(route == .chumash(.chapter(book: 0, chapter: 32), focus: nil))
+        guard case .chumash(let passage, _) = route else { Issue.record(); return }
+        let range = try #require(passage.range)
+        #expect(range.start == VerseRef(book: 0, chapter: 32, verse: 1))
+        #expect(range.end == VerseRef(book: 0, chapter: 32, verse: 33))
+        let refs = Set(ChumashLibrary.refs(in: range))
+        let lines = ShnayimMikraPlan.lines(for: passage, mode: .verse)
+        #expect(lines.allSatisfy { if case .verse(let ref, _, _) = $0.kind { refs.contains(ref) } else { true } })
+    }
+
+    /// The first pasuk shown at or after a line.
+    private static func verse(from id: String, in lines: [ChumashLine]) -> VerseRef? {
+        guard let index = lines.firstIndex(where: { $0.id == id }) else { return nil }
+        return lines[index...].lazy.compactMap { line -> VerseRef? in
+            if case .verse(let ref, _, _) = line.kind { ref } else { nil }
+        }.first
+    }
+
+    @Test("Changing the reading structure keeps the same pasuk at the top", arguments: ShnayimMikraMode.allCases)
+    func structureSwitchKeepsPlace(from: ShnayimMikraMode) throws {
+        let vayechi = try #require(ChumashLibrary.parsha(11))
+        let shevii = vayechi.aliyot[6]
+        let middle = VerseRef(book: 0, chapter: 49, verse: 5)
+        let old = ShnayimMikraPlan.lines(for: .parsha(11), mode: from)
+        let headingID = try #require(old.first { line in
+            if case .aliyahHeading(let segment, _) = line.kind { segment.aliyah == 6 } else { false }
+        }?.id)
+        // A later reading of the pasuk too, e.g. the second pass in aliyah mode.
+        let verseID = try #require(old.last { if case .verse(middle, _, _) = $0.kind { true } else { false } }?.id)
+        for to in ShnayimMikraMode.allCases {
+            let new = ShnayimMikraPlan.lines(for: .parsha(11), mode: to)
+            let heading = try #require(ShnayimMikraPlan.line(equivalentTo: headingID, in: old, to: new), "\(from) → \(to)")
+            #expect(Self.verse(from: heading, in: new) == shevii.start, "\(from) → \(to)")
+            let verse = try #require(ShnayimMikraPlan.line(equivalentTo: verseID, in: old, to: new), "\(from) → \(to)")
+            #expect(Self.verse(from: verse, in: new) == middle, "\(from) → \(to)")
+        }
+        if from.countsAsShnayimMikra {
+            // Study has no end-of-parsha row; that row goes to the last pasuk.
+            let end = try #require(old.last { if case .completion = $0.kind { true } else { false } }?.id)
+            let study = ShnayimMikraPlan.lines(for: .parsha(11), mode: .study)
+            let mapped = try #require(ShnayimMikraPlan.line(equivalentTo: end, in: old, to: study))
+            #expect(Self.verse(from: mapped, in: study) == shevii.end)
+        }
+    }
+
+    @Test("Resizing holds the line from before the first step until it settles")
+    func zoomAnchor() {
+        var anchor = ReadingAnchor()
+        #expect(anchor.hold(nil) == nil)
+        #expect(anchor.hold("v0.49.5") == "v0.49.5")
+        // Mid-resize the page reports whatever line reflowed to the top; the anchor stays.
+        #expect(anchor.hold("v0.49.9") == "v0.49.5")
+        anchor.release()
+        #expect(anchor.hold("v0.49.9") == "v0.49.9")
+    }
+
     // MARK: - Progress
+
+    @MainActor
+    @Test("A perek marks only the aliyot it covers in full; study mode marks none")
+    func partialAliyot() throws {
+        let suite = "chumash-partial-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        // Genesis 32: the end of Vayetzei's seventh aliyah, Vayishlach's first two in full,
+        // and the start of its third.
+        let segments = ShnayimMikraPlan.segments(for: .chapter(book: 0, chapter: 32))
+        #expect(segments.map { "\($0.parsha).\($0.aliyah)" } == ["6.6", "7.0", "7.1", "7.2"])
+        #expect(segments.map(\.isWholeAliyah) == [false, true, true, false])
+        #expect(segments.map { $0.recordsProgress(in: .verse) } == [false, true, true, false])
+        #expect(segments.allSatisfy { !$0.recordsProgress(in: .study) })
+        #expect(ShnayimMikraPlan.segments(for: .parsha(7)).allSatisfy { $0.recordsProgress(in: .aliyah) })
+
+        let progress = ShnayimMikraProgress(defaults: defaults)
+        progress.setComplete(true, segments: segments, cycle: 5787)
+        #expect(!progress.isComplete(parsha: 6, aliyah: 6, cycle: 5787))
+        #expect(progress.isComplete(parsha: 7, aliyah: 0, cycle: 5787))
+        #expect(progress.isComplete(parsha: 7, aliyah: 1, cycle: 5787))
+        #expect(!progress.isComplete(parsha: 7, aliyah: 2, cycle: 5787))
+        #expect(progress.completedCount(parsha: 7, cycle: 5787) == 2)
+    }
+
+    @MainActor
+    @Test("Continue is offered for anything but this week's parshiyot, both of a joined week")
+    func resumeBesidesThisWeek() throws {
+        let suite = "chumash-resume-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let progress = ShnayimMikraProgress(defaults: defaults)
+        let joined = ParshaCalendar.Week(shabbat: .now, reading: .parshiyot([21, 22]), parshiyot: [21, 22], cycleYear: 5786)
+        let single = ParshaCalendar.Week(shabbat: .now, reading: .parshiyot([11]), parshiyot: [11], cycleYear: 5786)
+
+        #expect(progress.resumePlace(besides: joined) == nil)
+        for parsha in [21, 22] {
+            progress.remember(.init(passage: .parsha(parsha), anchor: "a\(parsha).3"))
+            #expect(progress.resumePlace(besides: joined) == nil, "parsha \(parsha) is this week's")
+            #expect(progress.resumePlace(besides: single) == .init(passage: .parsha(parsha), anchor: "a\(parsha).3"))
+        }
+        let perek = ShnayimMikraProgress.Place(passage: .chapter(book: 1, chapter: 35), anchor: nil)
+        progress.remember(perek)
+        #expect(progress.resumePlace(besides: joined) == perek)
+    }
+
+    @MainActor
+    @Test("The week follows the same clock as the Today screen")
+    func currentWeekUsesClock() throws {
+        let suite = "chumash-week-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let settings = ChumashSettings(defaults: defaults)
+        // Friday 19 Dec 2025, 23:00 UTC: after nightfall the Hebrew day is already Shabbat.
+        let friday = try #require(Calendar(identifier: .gregorian).date(from: DateComponents(timeZone: TimeZone(identifier: "UTC"), year: 2025, month: 12, day: 19, hour: 23)))
+        let day = JewishClock(now: friday, location: nil).moment().hebrewDay
+        #expect(settings.currentWeek(now: friday, location: nil) == settings.calendar.week(containing: day))
+    }
 
     @MainActor
     @Test("Progress persists per cycle, finds the next aliyah, and forgets old cycles")

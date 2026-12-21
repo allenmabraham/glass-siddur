@@ -31,7 +31,10 @@ struct ChumashReaderView: View {
     @State private var jumpTarget: String?
     @State private var showTypography = false
     @State private var pinchBase: Double?
-    @State private var cycle = 0
+    /// The row to keep at the top while text size changes, until the page settles.
+    @State private var zoomAnchor = ReadingAnchor()
+    @State private var zoomSettle: Task<Void, Never>?
+    @State private var scrollSettle: Task<Void, Never>?
 
     private let pageInset: CGFloat = 20
     /// Width of the iPad sidebar, and the window width from which it appears.
@@ -41,6 +44,9 @@ struct ChumashReaderView: View {
     private var mode: LanguageMode { settings.languageMode(open: device.isOpen) }
     private var segments: [ReadingSegment] { ShnayimMikraPlan.segments(for: passage) }
     private var currentAnchor: String? { currentLine.flatMap { anchors[$0] } }
+    /// Worked out when progress is shown or saved, so a reader left open over Shabbat
+    /// records the following week's reading in the new cycle.
+    private var cycle: Int { chumash.currentWeek().cycleYear }
 
     var body: some View {
         GeometryReader { proxy in
@@ -69,10 +75,11 @@ struct ChumashReaderView: View {
         .minimizesReaderBarOnScroll()
         .keepsScreenAwake(settings.keepScreenAwake)
         .toolbar { toolbar }
-        .sheet(isPresented: $showTypography) { TypographySheet() }
+        .sheet(isPresented: $showTypography) { TypographySheet(sample: typographySample) }
         .task(id: passage) { await load() }
-        .onChange(of: chumash.mode) { rebuild(keeping: currentAnchor) }
-        .onChange(of: chumash.studyShowsOnkelos) { rebuild(keeping: currentAnchor) }
+        .onChange(of: chumash.mode) { rebuild(keeping: currentLine) }
+        .onChange(of: chumash.studyShowsOnkelos) { rebuild(keeping: currentLine) }
+        .onChange(of: TextMetrics(settings)) { holdPositionWhileResizing() }
         .onChange(of: currentAnchor) { _, anchor in
             progress.remember(.init(passage: passage, anchor: anchor))
         }
@@ -132,11 +139,12 @@ struct ChumashReaderView: View {
                 }
             }
             .scrollPosition(id: $currentLine, anchor: .top)
-            .softScrollEdges()
+            .scrollEdgeEffectStyle(device.isFoldable ? .hard : .soft, for: .top)
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             .onChange(of: jumpTarget) { _, target in
                 guard let target else { return }
-                proxy.scrollTo(target, anchor: .top)
                 jumpTarget = nil
+                settle(at: target, using: proxy)
             }
         }
     }
@@ -178,7 +186,7 @@ struct ChumashReaderView: View {
             Label(chumash.mode.summary, systemImage: chumash.mode.symbol)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
+                .inHebrewColumn(columns)
         }
         .padding(.top, 4)
         .padding(.bottom, 4)
@@ -201,12 +209,12 @@ struct ChumashReaderView: View {
         case .chapterHeading(let book, let chapter):
             ChapterHeadingView(book: book, chapter: chapter, columns: columns)
         case .pass(let pass):
-            PassBanner(pass: pass)
+            PassBanner(pass: pass).inHebrewColumn(columns)
         case .verse(let ref, let texts, let companions):
             ChumashVerseView(ref: ref, verse: verses[ref], texts: texts, companions: companions, columns: columns,
                              isStudy: chumash.mode == .study, selection: $selection, expandedRashi: $expandedRashi)
         case .completion(let done):
-            CompletionRow(segments: done, all: segments, cycle: cycle) { jumpTarget = $0 }
+            CompletionRow(segments: done, all: segments, cycle: cycle, mode: chumash.mode) { jumpTarget = $0 }
         }
     }
 
@@ -291,7 +299,6 @@ struct ChumashReaderView: View {
         loadError = nil
         currentLine = nil
         expandedRashi = []
-        cycle = chumash.currentWeek().cycleYear
         rebuild(keeping: nil)
         guard let range = passage.range else {
             loadError = "This passage isn't in the bundled Chumash."
@@ -305,15 +312,12 @@ struct ChumashReaderView: View {
             return
         }
         progress.remember(.init(passage: passage, anchor: focus.flatMap { anchors[$0] }))
-        if let focus {
-            // Let the first rows lay out before scrolling past them.
-            try? await Task.sleep(for: .milliseconds(80))
-            jumpTarget = focus
-        }
+        if let focus { jumpTarget = focus }
     }
 
-    /// Rebuilds the reading order after the structure changes, staying at the same aliyah.
-    private func rebuild(keeping anchor: String?) {
+    /// Rebuilds the reading order after the structure changes, keeping the same pasuk at the top.
+    private func rebuild(keeping line: String?) {
+        let old = lines
         lines = ShnayimMikraPlan.lines(for: passage, mode: chumash.mode, onkelosInStudy: chumash.studyShowsOnkelos)
         var map: [String: String] = [:]
         var current: String?
@@ -323,12 +327,65 @@ struct ChumashReaderView: View {
         }
         anchors = map
         selection = nil
-        if let anchor, !verses.isEmpty {
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(50))
-                jumpTarget = anchor
+        if let line, !verses.isEmpty, let target = ShnayimMikraPlan.line(equivalentTo: line, in: old, to: lines) {
+            jumpTarget = target
+        }
+    }
+
+    /// Brings `target` to the top of the page. A lazy stack places rows it hasn't laid out
+    /// yet by estimate, so one scroll can land short or long; scroll again once those rows
+    /// are measured, until the page reports the target at the top.
+    private func settle(at target: String, using proxy: ScrollViewProxy) {
+        scrollSettle?.cancel()
+        scrollSettle = Task { @MainActor in
+            var landed = 0
+            for _ in 0..<12 {
+                proxy.scrollTo(target, anchor: .top)
+                try? await Task.sleep(for: .milliseconds(70))
+                guard !Task.isCancelled else { return }
+                landed = currentLine == target ? landed + 1 : 0
+                if landed == 2 { return }
             }
         }
+    }
+
+    /// Keeps the line at the top in place while the text grows or shrinks around it.
+    private func holdPositionWhileResizing() {
+        guard let anchor = zoomAnchor.hold(currentLine) else { return }
+        jumpTarget = anchor
+        zoomSettle?.cancel()
+        zoomSettle = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            zoomAnchor.release()
+        }
+    }
+
+    /// The pasuk at the top of the page, for the text sheet's preview.
+    private var typographySample: TypographySample {
+        let ref = lines.lazy.compactMap { line -> VerseRef? in
+            if case .verse(let ref, _, _) = line.kind { ref } else { nil }
+        }
+        let top = currentLine.flatMap { id in lines.firstIndex { $0.id == id } }
+        let verse = (top.map { Array(lines[$0...]) } ?? lines).lazy.compactMap { line -> ChumashVerse? in
+            if case .verse(let ref, _, _) = line.kind { verses[ref] } else { nil }
+        }.first ?? ref.first.flatMap { verses[$0] }
+        return verse.map { TypographySample(hebrew: $0.mikra, english: $0.english) } ?? .bereshit
+    }
+}
+
+/// What changes the height of the text: a change of any of these reflows the page.
+private struct TextMetrics: Equatable {
+    let scale: Double
+    let lineSpacing: Double
+    let hebrewFont: String
+    let englishFont: String
+
+    @MainActor init(_ settings: ReadingSettings) {
+        scale = settings.fontScale
+        lineSpacing = settings.lineSpacing
+        hebrewFont = settings.hebrewFontID
+        englishFont = settings.englishFontID
     }
 }
 
@@ -337,24 +394,31 @@ private struct CompletionRow: View {
     let segments: [ReadingSegment]
     let all: [ReadingSegment]
     let cycle: Int
+    let mode: ShnayimMikraMode
     let jump: (String) -> Void
     @Environment(ShnayimMikraProgress.self) private var progress
     @Environment(ReadingSettings.self) private var settings
 
+    /// The aliyot this stretch finishes; a perek that stops mid-aliyah finishes none of it.
+    private var markable: [ReadingSegment] { segments.filter { $0.recordsProgress(in: mode) } }
+
     var body: some View {
-        let done = !segments.isEmpty && segments.allSatisfy { progress.isComplete(parsha: $0.parsha, aliyah: $0.aliyah, cycle: cycle) }
+        let markable = markable
+        let done = !markable.isEmpty && markable.allSatisfy { progress.isComplete(parsha: $0.parsha, aliyah: $0.aliyah, cycle: cycle) }
         let next = segments.last.flatMap { last in all.firstIndex(of: last).flatMap { all[safe: $0 + 1] } }
         VStack(spacing: 10) {
             HStack(spacing: 10) {
-                Button {
-                    withAnimation(.snappy) { progress.setComplete(!done, segments: segments, cycle: cycle) }
-                } label: {
-                    Label(done ? "Read twice with Targum" : markTitle, systemImage: done ? "checkmark.circle.fill" : "circle")
-                        .contentTransition(.symbolEffect(.replace))
+                if !markable.isEmpty {
+                    Button {
+                        withAnimation(.snappy) { progress.setComplete(!done, segments: markable, cycle: cycle) }
+                    } label: {
+                        Label(done ? "Read twice with Targum" : markTitle, systemImage: done ? "checkmark.circle.fill" : "circle")
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .buttonStyle(.glass)
+                    .tint(done ? .brand : .primary)
+                    .sensoryFeedback(.success, trigger: done) { _, now in now }
                 }
-                .buttonStyle(.glass)
-                .tint(done ? .brand : .primary)
-                .sensoryFeedback(.success, trigger: done) { _, now in now }
                 if let next {
                     Button {
                         jump(next.anchor)
@@ -368,13 +432,19 @@ private struct CompletionRow: View {
                     .accessibilityLabel("Next: \(Aliyah.englishName(next.aliyah)) aliyah")
                 }
             }
+            if markable.count < segments.count, let partial = segments.first(where: { !$0.isWholeAliyah }) {
+                Text("\(Aliyah.englishName(partial.aliyah)) aliyah runs past this perek; mark it read from its parsha.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 14)
     }
 
     private var markTitle: String {
-        if segments.count == 1, let segment = segments.first {
+        if markable.count == 1, let segment = markable.first {
             return "Mark \(Aliyah.englishName(segment.aliyah).lowercased()) aliyah read"
         }
         return "Mark all read"
@@ -403,15 +473,22 @@ struct ChumashControls: View {
                     let active = current == segment.anchor
                     let done = progress.isComplete(parsha: segment.parsha, aliyah: segment.aliyah, cycle: cycle)
                     HStack(spacing: 10) {
-                        Button {
-                            withAnimation(.snappy) { progress.toggle(parsha: segment.parsha, aliyah: segment.aliyah, cycle: cycle) }
-                        } label: {
-                            Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                                .foregroundStyle(done ? Color.brand : Color.secondary)
-                                .contentTransition(.symbolEffect(.replace))
+                        if segment.recordsProgress(in: chumash.mode) {
+                            Button {
+                                withAnimation(.snappy) { progress.toggle(parsha: segment.parsha, aliyah: segment.aliyah, cycle: cycle) }
+                            } label: {
+                                Image(systemName: done ? "checkmark.circle.fill" : "circle")
+                                    .foregroundStyle(done ? Color.brand : Color.secondary)
+                                    .contentTransition(.symbolEffect(.replace))
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(done ? "Mark unread" : "Mark read")
+                        } else {
+                            // Chumash study, or part of an aliyah: shown, but not marked from here.
+                            Image(systemName: done ? "checkmark.circle.fill" : "circle.dotted")
+                                .foregroundStyle(done ? Color.brand.opacity(0.6) : Color.secondary.opacity(0.6))
+                                .accessibilityLabel(done ? "Read" : "Not read")
                         }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(done ? "Mark unread" : "Mark read")
                         Button { jump(segment.anchor) } label: {
                             HStack {
                                 VStack(alignment: .leading, spacing: 1) {

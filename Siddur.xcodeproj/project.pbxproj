@@ -48,6 +48,7 @@
 		B7074F9061ED168B59C48170 /* DavidLibre-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 54AB2B59C4356F762FB5477D /* DavidLibre-Bold.ttf */; };
 		C3C7E753AC315B4A8B55B759 /* FontCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 229825A1438F27DF7AB53123 /* FontCatalog.swift */; };
 		C41AB281085E501817ED9CB1 /* PrayerSky.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47527DD461496827F6DA6ECC /* PrayerSky.swift */; };
+		C91B121E3033636254CBEED1 /* BookmarkAccessibilityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CB0BA94C3C94A67C2CA2165 /* BookmarkAccessibilityTests.swift */; };
 		CD38CF0E6EA9A38615838F05 /* Backdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79F7C7D26EF6B119CA2188A8 /* Backdrop.swift */; };
 		CF604362656A18E35FEA0EF2 /* HTMLText.swift in Sources */ = {isa = PBXBuildFile; fileRef = E116653251607A6DC888B35B /* HTMLText.swift */; };
 		D2125FA32FC7B19A7916EEFB /* BundledTexts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D7A0F8B81C24D8F50CF2D66 /* BundledTexts.swift */; };
@@ -67,6 +68,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		7A415545064EB409851F29A7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0C01606710AB1BDAFD6843DB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A5E510FD4B0408F882D17036;
+			remoteInfo = Siddur;
+		};
 		ED93C7342C4654012F212332 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 0C01606710AB1BDAFD6843DB /* Project object */;
@@ -119,6 +127,7 @@
 		939D13643321640176DFCCF8 /* PrayerBlockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerBlockView.swift; sourceTree = "<group>"; };
 		97C13B550C506B982D90523A /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		982478A373B89F5CD09732FD /* ServiceSlot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceSlot.swift; sourceTree = "<group>"; };
+		9CB0BA94C3C94A67C2CA2165 /* BookmarkAccessibilityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookmarkAccessibilityTests.swift; sourceTree = "<group>"; };
 		9CD63CB1C70E91E92191BFFE /* Siddur.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Siddur.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9FBD2A026477C8CC4F0984A1 /* SectionListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SectionListView.swift; sourceTree = "<group>"; };
 		A9B3DFF3447B04DF726397B1 /* ParagraphRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParagraphRow.swift; sourceTree = "<group>"; };
@@ -126,6 +135,7 @@
 		AD2B18E00C64EDD0B7F974BE /* ashkenaz-texts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "ashkenaz-texts.json"; sourceTree = "<group>"; };
 		AF41FAF1E7DB8CA3E7880E97 /* StyledText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StyledText.swift; sourceTree = "<group>"; };
 		B33E316600F03754952D9364 /* OFL-DavidLibre.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-DavidLibre.txt"; sourceTree = "<group>"; };
+		BA890FC6544D08A0B4F9A701 /* SiddurUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SiddurUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BBCA1E0638AC40E33E98300C /* DavidLibre-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "DavidLibre-Medium.ttf"; sourceTree = "<group>"; };
 		C4E571248B6A26275086E7AA /* HebrewText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HebrewText.swift; sourceTree = "<group>"; };
 		D4004D24054E18A8C422320C /* SiddurNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiddurNode.swift; sourceTree = "<group>"; };
@@ -177,6 +187,7 @@
 			children = (
 				9CD63CB1C70E91E92191BFFE /* Siddur.app */,
 				E15AA84BD0E120488361502E /* SiddurTests.xctest */,
+				BA890FC6544D08A0B4F9A701 /* SiddurUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -229,6 +240,7 @@
 			children = (
 				C9D3D4569340A20D3C8E63F0 /* Siddur */,
 				21398DC73F42D4226D03DA3F /* SiddurTests */,
+				A4435B711D57D4C577C33565 /* SiddurUITests */,
 				306CEDCFD79638C47D0B1172 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -296,6 +308,14 @@
 				18211EE8ACF96563E86C30D7 /* sefard.json */,
 			);
 			path = Indices;
+			sourceTree = "<group>";
+		};
+		A4435B711D57D4C577C33565 /* SiddurUITests */ = {
+			isa = PBXGroup;
+			children = (
+				9CB0BA94C3C94A67C2CA2165 /* BookmarkAccessibilityTests.swift */,
+			);
+			path = SiddurUITests;
 			sourceTree = "<group>";
 		};
 		AF4446ED626D022D0CB1C586 /* Services */ = {
@@ -379,6 +399,24 @@
 			productReference = E15AA84BD0E120488361502E /* SiddurTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		42EA75E3139A94D1136AC5B8 /* SiddurUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D66326883F8B2B35CD63231F /* Build configuration list for PBXNativeTarget "SiddurUITests" */;
+			buildPhases = (
+				2736C9B8A2D2198720AFBA27 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BAFDD15B068AA8FE2A0BE4F0 /* PBXTargetDependency */,
+			);
+			name = SiddurUITests;
+			packageProductDependencies = (
+			);
+			productName = SiddurUITests;
+			productReference = BA890FC6544D08A0B4F9A701 /* SiddurUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		A5E510FD4B0408F882D17036 /* Siddur */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 2996A68E8EC58D3DF3FCDC82 /* Build configuration list for PBXNativeTarget "Siddur" */;
@@ -409,6 +447,10 @@
 					3EC9E6C0893E786026AE751B = {
 						ProvisioningStyle = Automatic;
 					};
+					42EA75E3139A94D1136AC5B8 = {
+						ProvisioningStyle = Automatic;
+						TestTargetID = A5E510FD4B0408F882D17036;
+					};
 					A5E510FD4B0408F882D17036 = {
 						ProvisioningStyle = Automatic;
 					};
@@ -430,6 +472,7 @@
 			targets = (
 				A5E510FD4B0408F882D17036 /* Siddur */,
 				3EC9E6C0893E786026AE751B /* SiddurTests */,
+				42EA75E3139A94D1136AC5B8 /* SiddurUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -463,6 +506,14 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		2736C9B8A2D2198720AFBA27 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C91B121E3033636254CBEED1 /* BookmarkAccessibilityTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		72AD5F58D3B7EE2D285E368E /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -519,6 +570,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		BAFDD15B068AA8FE2A0BE4F0 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A5E510FD4B0408F882D17036 /* Siddur */;
+			targetProxy = 7A415545064EB409851F29A7 /* PBXContainerItemProxy */;
+		};
 		D994AA7F794A6684D8209698 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = A5E510FD4B0408F882D17036 /* Siddur */;
@@ -611,6 +667,24 @@
 			};
 			name = Debug;
 		};
+		7E27A201FF5C6EE6BD8472DE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.rowshr.siddur.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Siddur;
+			};
+			name = Debug;
+		};
 		8A2457F7E1CF0564808C26D5 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -667,6 +741,24 @@
 				SWIFT_STRICT_CONCURRENCY = complete;
 				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
 				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		8F5A71B3AB772482D4B83EBE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.rowshr.siddur.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Siddur;
 			};
 			name = Release;
 		};
@@ -743,6 +835,15 @@
 			buildConfigurations = (
 				D021419EED1C7807F892C645 /* Debug */,
 				AC495497D0C4F5E7676200FE /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D66326883F8B2B35CD63231F /* Build configuration list for PBXNativeTarget "SiddurUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E27A201FF5C6EE6BD8472DE /* Debug */,
+				8F5A71B3AB772482D4B83EBE /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

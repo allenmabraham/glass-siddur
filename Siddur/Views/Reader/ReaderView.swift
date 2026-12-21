@@ -104,12 +104,13 @@ struct ReaderView: View {
                         Label("Jump to", systemImage: "list.bullet")
                     }
                 }
-                Button {
-                    library.toggleBookmark(node, in: nusach)
-                } label: {
+                Toggle(isOn: Binding(
+                    get: { library.isBookmarked(node, in: nusach) },
+                    set: { if $0 != library.isBookmarked(node, in: nusach) { library.toggleBookmark(node, in: nusach) } }
+                )) {
                     Label("Bookmark", systemImage: library.isBookmarked(node, in: nusach) ? "bookmark.fill" : "bookmark")
                 }
-                .accessibilityAddTraits(library.isBookmarked(node, in: nusach) ? .isSelected : [])
+                .toggleStyle(.button)
                 .sensoryFeedback(.impact(weight: .light), trigger: library.isBookmarked(node, in: nusach))
                 Button {
                     showTypography = true

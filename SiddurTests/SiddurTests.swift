@@ -340,7 +340,111 @@ struct QARegressionTests {
         layout.unpin()
     }
 
+    @Test("A restore the scroll view can't reach is asked for once, and restores stop at the budget")
+    @MainActor
+    func restoreLoopGuard() {
+        let layout = ReaderLayout()
+        var scrolledTo: [CGFloat] = []
+        layout.scrollToContentY = { scrolledTo.append($0) }
+        layout.order = ["a", "b"]
+        layout.maxReadableTop = 43801
+        layout.record("a", frame: CGRect(x: 0, y: 8, width: 300, height: 48000))
+        layout.record("b", frame: CGRect(x: 0, y: 48375, width: 300, height: 400))
+        layout.appeared("a"); layout.appeared("b")
+        layout.scrolled(readableTop: 40000)
+        layout.landed(on: "b")
+
+        // The prayer starts past the end of the scrollable range: scroll to the end, once.
+        layout.pin()
+        #expect(scrolledTo == [43801])
+        layout.scrolled(readableTop: 43801)
+        for _ in 0..<50 { layout.record("b", frame: CGRect(x: 0, y: 48375, width: 300, height: 400)) }
+        #expect(scrolledTo == [43801])
+
+        // The scroll view keeps settling short: the same request from the same place isn't repeated.
+        layout.scrolled(readableTop: 43700)
+        layout.scrolled(readableTop: 43700)
+        layout.record("b", frame: CGRect(x: 0, y: 48375, width: 300, height: 400))
+        #expect(scrolledTo == [43801, 43801])
+
+        // Frames that never settle run out of restores instead of scrolling forever.
+        for step in 0..<200 { layout.scrolled(readableTop: 43000 + CGFloat(step)) }
+        #expect(scrolledTo.count == ReaderLayout.restoreBudget)
+        #expect(scrolledTo.allSatisfy { $0 <= layout.maxReadableTop })
+        layout.unpin()
+    }
+
+    @Test("After a posture change deep in a service, the anchor is reached by stepping, not from a stale frame")
+    @MainActor
+    func deepPostureChange() {
+        let layout = ReaderLayout()
+        var scrolledTo: [CGFloat] = []
+        layout.scrollToContentY = { scrolledTo.append($0) }
+        layout.order = (0..<106).map { "p\($0)" }
+        layout.viewportHeight = 600
+        layout.record("p81", frame: CGRect(x: 0, y: 30000, width: 300, height: 800))
+        layout.appeared("p81")
+        layout.isScrolling = true
+        layout.scrolled(readableTop: 30200)
+        layout.scrollingEnded()
+        #expect(layout.anchor == ReadingAnchor(id: "p81", fraction: 0.25))
+
+        // Reopened: the new width estimates the page, which ends up at the end of the service.
+        layout.disappeared("p81")
+        for (index, y) in [(104, 52000.0), (105, 52900.0)] {
+            layout.record("p\(index)", frame: CGRect(x: 0, y: y, width: 500, height: 900))
+            layout.appeared("p\(index)")
+        }
+        layout.scrolled(readableTop: 52400)
+        layout.pin()
+        #expect(scrolledTo.isEmpty)
+        // Back a page from the first prayer laid out.
+        #expect(layout.nextStop(toward: layout.anchor!) == 51400)
+
+        // Once the prayer is laid out on screen, its measured frame puts the same line back on top.
+        layout.record("p81", frame: CGRect(x: 0, y: 24000, width: 500, height: 1200))
+        layout.appeared("p81")
+        layout.record("p81", frame: CGRect(x: 0, y: 24000, width: 500, height: 1200))
+        #expect(scrolledTo == [24300])
+        #expect(layout.anchor == ReadingAnchor(id: "p81", fraction: 0.25))
+        layout.unpin()
+    }
+
+    @Test("A Contents jump holds its target through a relayout that happens mid-jump")
+    @MainActor
+    func contentsJumpPath() {
+        let layout = ReaderLayout()
+        var scrolledTo: [CGFloat] = []
+        layout.scrollToContentY = { scrolledTo.append($0) }
+        layout.order = ["a", "b", "c", "d", "e"]
+        layout.viewportHeight = 600
+        for (id, y) in [("a", 8.0), ("b", 900.0)] {
+            layout.record(id, frame: CGRect(x: 0, y: y, width: 300, height: 880))
+            layout.appeared(id)
+        }
+        layout.isScrolling = true
+        layout.scrolled(readableTop: 100)
+        layout.scrollingEnded()
+        #expect(layout.anchor?.id == "a")
+
+        // The jump starts: the target is the reading position from now on.
+        layout.unpin()
+        layout.landed(on: "d")
+        layout.pin()
+        #expect(scrolledTo.isEmpty)
+        #expect(layout.nextStop(toward: layout.anchor!) == 1780)
+
+        layout.appeared("d")
+        layout.record("d", frame: CGRect(x: 0, y: 2700, width: 300, height: 900))
+        #expect(scrolledTo == [2700])
+        layout.scrolled(readableTop: 2700)
+        layout.unpin()
+        #expect(layout.nextStop(toward: "d") == nil)
+        #expect(layout.prayerAtTop() == "d")
+    }
+
     @Test("The text preview grows with the text up to a cap")
+    @MainActor
     func typographyPreviewCap() {
         #expect(TypographySheet.previewHeight(natural: 0) == 1)
         #expect(TypographySheet.previewHeight(natural: 80) == 80)

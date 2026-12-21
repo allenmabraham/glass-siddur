@@ -165,7 +165,12 @@ final class SnapshotDriver {
         NSApp.activate()
         NSApp.windows.first?.makeKeyAndOrderFront(nil)
         #endif
-        let selected = ProcessInfo.processInfo.environment["SIDDUR_SNAPSHOT_SET"] == "chumash" ? chumashScenarios : scenarios
+        let environment = ProcessInfo.processInfo.environment
+        var selected = environment["SIDDUR_SNAPSHOT_SET"] == "chumash" ? chumashScenarios : scenarios
+        // A comma-separated list of name prefixes, e.g. "c00,c15", to retake a few.
+        if let only = environment["SIDDUR_SNAPSHOT_ONLY"]?.split(separator: ",") {
+            selected = selected.filter { scenario in only.contains { scenario.name.hasPrefix($0) } }
+        }
         for scenario in selected {
             withAnimation(nil) { scenario.apply(controls) }
             try? await Task.sleep(for: .seconds(scenario.wait))

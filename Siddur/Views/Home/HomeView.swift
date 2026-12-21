@@ -91,7 +91,9 @@ struct HomeView: View {
             VStack(spacing: 14) {
                 HStack(alignment: .top, spacing: 14) {
                     NowCard(moment: moment, nusach: settings.nusach)
+                        .frame(maxWidth: .infinity)
                     WeeklyParshaCard(week: chumash.calendar.week(containing: moment.hebrewDay), compact: true)
+                        .frame(maxWidth: .infinity)
                 }
                 HStack(spacing: 12) {
                     if settings.nusach.hasEnglish {

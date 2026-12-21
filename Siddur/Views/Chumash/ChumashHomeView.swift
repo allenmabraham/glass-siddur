@@ -82,11 +82,14 @@ struct ChumashHomeView: View {
     /// The upper half on a table: this week, with where reading stopped beside it.
     private func tabletopWeek(_ week: ParshaCalendar.Week) -> some View {
         ScrollView {
-            HStack(alignment: .top, spacing: 14) {
-                WeeklyParshaCard(week: week, compact: true)
-                    .frame(maxWidth: .infinity)
+            Group {
                 if progress.resumePlace(besides: week) != nil {
-                    continueCard(week).frame(maxWidth: .infinity)
+                    HStack(alignment: .top, spacing: 14) {
+                        WeeklyParshaCard(week: week, compact: true).frame(maxWidth: .infinity)
+                        continueCard(week).frame(maxWidth: .infinity)
+                    }
+                } else {
+                    WeeklyParshaCard(week: week)
                 }
             }
             .padding(.horizontal, pageInset)
@@ -189,7 +192,7 @@ struct ModeGrid: View {
     @Environment(ReadingSettings.self) private var settings
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 136), spacing: 10)], spacing: 10) {
             ForEach(ShnayimMikraMode.allCases) { option in
                 let selected = option == mode
                 Button { withAnimation(.snappy) { mode = option } } label: {

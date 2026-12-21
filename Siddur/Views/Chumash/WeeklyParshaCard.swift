@@ -96,6 +96,7 @@ struct WeeklyParshaCard: View {
                         .environment(\.layoutDirection, .rightToLeft)
                         .lineLimit(2)
                         .minimumScaleFactor(0.7)
+                        .fixedSize(horizontal: false, vertical: true)
                     if chumash.englishNames {
                         Text(chumash.name(ofParshiyot: week.parshiyot))
                             .font(.system(compact ? .title3 : .title2, design: .serif, weight: .semibold))

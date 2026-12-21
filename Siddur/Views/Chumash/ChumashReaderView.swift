@@ -80,6 +80,10 @@ struct ChumashReaderView: View {
         .toolbar { toolbar }
         .sheet(isPresented: $showTypography) { TypographySheet(sample: typographySample) }
         .task(id: passage) { await load() }
+        .onChange(of: focus) { _, focus in
+            // The same passage opened again at another place keeps this view.
+            if let focus, !verses.isEmpty { jumpTarget = focus }
+        }
         .onChange(of: chumash.mode) { rebuild(keeping: currentLine) }
         .onChange(of: chumash.studyShowsOnkelos) { rebuild(keeping: currentLine) }
         .onChange(of: TextMetrics(settings)) { holdPositionWhileResizing() }

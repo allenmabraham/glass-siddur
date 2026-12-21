@@ -13,7 +13,7 @@ import SwiftUI
 @MainActor
 final class ReaderLayout {
     /// Coordinate space of the scroll view's content, so frames don't move while scrolling.
-    static let space = "reader.content"
+    nonisolated static let space = "reader.content"
 
     /// Prayer ids in reading order.
     var order: [String] = []
@@ -31,11 +31,20 @@ final class ReaderLayout {
     private(set) var isPinned = false
     /// Height of the readable region.
     var viewportHeight: CGFloat = 600
+    /// The largest `readableTop` the content allows; the page can't scroll past it.
+    var maxReadableTop: CGFloat = .greatestFiniteMagnitude
     /// True while a finger or momentum moves the page.
     var isScrolling = false
 
     /// Scrolls so that a content y sits at the top of the readable region.
     var scrollToContentY: ((CGFloat) -> Void)?
+
+    /// The last restore: where it asked the page to go, and from where. Asking again from
+    /// the same place can't land anywhere new, and every scroll reports a geometry change
+    /// that would ask again.
+    private var lastRestore: (target: CGFloat, from: CGFloat)?
+    /// Restores left since the last pin, in case measured frames never settle.
+    private var restoresLeft = 0
 
     func record(_ id: String, frame: CGRect) {
         measured[id] = frame
@@ -44,6 +53,7 @@ final class ReaderLayout {
 
     func appeared(_ id: String) { onScreen.insert(id) }
     func disappeared(_ id: String) { onScreen.remove(id) }
+    func isOnScreen(_ id: String) -> Bool { onScreen.contains(id) && measured[id] != nil }
 
     func scrolled(readableTop top: CGFloat) {
         readableTop = top
@@ -59,8 +69,17 @@ final class ReaderLayout {
     /// out again before this is called, so the position is put back at once as well.
     func pin() {
         if anchor == nil { anchor = readingAnchor() }
+        restoresLeft = Self.restoreBudget
         isPinned = true
+        lastRestore = nil
         restore()
+    }
+
+    static let restoreBudget = 24
+
+    func unpin() {
+        isPinned = false
+        lastRestore = nil
     }
 
     /// Nothing scrolled past yet: relayout below keeps the page at the top by itself.
@@ -69,11 +88,8 @@ final class ReaderLayout {
         return readableTop <= frame.minY
     }
 
-    func unpin() {
-        isPinned = false
-    }
-
-    /// A jump landed: this prayer's heading is the new reading position.
+    /// This prayer's heading is the reading position to hold: from the start of a jump,
+    /// so that a relayout during the jump keeps its target rather than where it began.
     func landed(on id: String) {
         anchor = ReadingAnchor(id: id, fraction: 0)
     }
@@ -84,20 +100,23 @@ final class ReaderLayout {
         return measured[id].map { $0.minY - readableTop }
     }
 
-    /// The next content y to scroll to on the way to a prayer's heading, from measured
-    /// frames only; nil once the heading is at the top. Until the prayer is laid out,
-    /// this steps from the prayers on screen toward it, which lays out the ones between.
-    func nextStop(toward id: String) -> CGFloat? {
-        if onScreen.contains(id), let frame = measured[id] {
-            return abs(frame.minY - readableTop) < 1 ? nil : frame.minY
+    /// The next content y to scroll to on the way to a reading position, from measured
+    /// frames only; nil once it is at the top, or as near as the end of the text allows.
+    /// Until the prayer is laid out, this steps from the prayers on screen toward it,
+    /// which lays out the ones between.
+    func nextStop(toward anchor: ReadingAnchor) -> CGFloat? {
+        if let target = top(for: anchor) {
+            return abs(target - readableTop) < 1 ? nil : target
         }
-        guard let target = order.firstIndex(of: id) else { return nil }
-        let laidOut = order.indices.filter { onScreen.contains(order[$0]) && measured[order[$0]] != nil }
+        guard let target = order.firstIndex(of: anchor.id) else { return nil }
+        let laidOut = order.indices.filter { isOnScreen(order[$0]) }
         guard let first = laidOut.first, let last = laidOut.last,
               let firstFrame = measured[order[first]], let lastFrame = measured[order[last]] else { return nil }
         if target > last { return lastFrame.maxY }
         return max(0, firstFrame.minY - viewportHeight)
     }
+
+    func nextStop(toward id: String) -> CGFloat? { nextStop(toward: ReadingAnchor(id: id, fraction: 0)) }
 
     /// The prayer at the top of the readable region.
     func prayerAtTop() -> String? { locate()?.id }
@@ -114,10 +133,20 @@ final class ReaderLayout {
         ReadingAnchor.locate(frames: frames, order: order, top: readableTop)
     }
 
+    /// Where `readableTop` puts a reading position, if its prayer is on screen. The frame
+    /// of a prayer off screen predates any relayout since, so it isn't used.
+    private func top(for anchor: ReadingAnchor) -> CGFloat? {
+        guard isOnScreen(anchor.id), let frame = measured[anchor.id] else { return nil }
+        return min(max(0, anchor.contentY(in: frame)), maxReadableTop)
+    }
+
     private func restore() {
-        guard let anchor, let frame = measured[anchor.id] else { return }
-        let target = anchor.contentY(in: frame)
-        if abs(target - readableTop) > 0.5 { scrollToContentY?(target) }
+        guard let anchor, let target = top(for: anchor), abs(target - readableTop) > 0.5 else { return }
+        if let lastRestore, abs(lastRestore.target - target) < 0.5, abs(lastRestore.from - readableTop) < 0.5 { return }
+        guard restoresLeft > 0 else { return }
+        restoresLeft -= 1
+        lastRestore = (target, readableTop)
+        scrollToContentY?(target)
     }
 }
 

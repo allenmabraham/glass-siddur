@@ -201,49 +201,73 @@ struct ReaderView: View {
         .onScrollGeometryChange(for: CGFloat.self) { $0.containerSize.height - $0.contentInsets.top - $0.contentInsets.bottom } action: { _, height in
             layout.viewportHeight = height
         }
+        .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom - $0.containerSize.height } action: { _, top in
+            layout.maxReadableTop = max(0, top)
+        }
         .onScrollPhaseChange { _, phase in
             layout.isScrolling = phase.isScrolling
+            if phase == .interacting, pinchBase == nil {
+                // A finger dragging the page takes over from a jump in progress.
+                jumpTask?.cancel()
+                jumpTask = nil
+            }
             if phase == .idle {
                 layout.scrollingEnded()
                 if jumpTask == nil, let top = layout.prayerAtTop() { activePrayer = top }
             }
         }
-        .onChange(of: panes.text.size) { holdReadingPosition() }
+        // Only a new width reflows the text; the height changes as the bars minimize.
+        .onChange(of: panes.text.width) { holdReadingPosition() }
         .softScrollEdges()
     }
 
     /// Scrolls to a prayer's heading and keeps correcting until it is measured there.
-    ///
-    /// The first scroll lands by estimated heights, which can be thousands of points off
-    /// across prayers not yet laid out, and SwiftUI refines neither `ScrollPosition` nor
-    /// `ScrollViewReader` reliably from there. The corrections use measured frames only.
     private func jump(to id: String) {
         jumpTask?.cancel()
+        relayoutTask?.cancel()
+        relayoutTask = nil
         layout.unpin()
+        layout.landed(on: id)
         activePrayer = id
-        withoutAnimation { position.scrollTo(id: id, anchor: .top) }
         jumpTask = Task { @MainActor in
-            var previous: CGFloat?
-            for _ in 0..<40 {
-                try? await Task.sleep(for: .milliseconds(50))
-                if Task.isCancelled { return }
-                guard let stop = layout.nextStop(toward: id) else { break }
-                // As close as the end of the service allows.
-                if let previous, abs(previous - layout.readableTop) < 0.5 { break }
-                previous = layout.readableTop
-                layout.scrollToContentY?(stop)
-            }
+            await seek(ReadingAnchor(id: id, fraction: 0))
+            if Task.isCancelled { return }
             layout.landed(on: id)
             jumpTask = nil
         }
     }
 
-    /// Text is about to be laid out again under the reader: keep the same lines at the top.
+    /// Brings a reading position to the top of the page.
+    ///
+    /// A scroll to a prayer that isn't laid out lands by estimated heights, which can be
+    /// thousands of points off, and SwiftUI refines neither `ScrollPosition` nor
+    /// `ScrollViewReader` reliably from there. So after one estimated scroll, the steps
+    /// use measured frames only.
+    private func seek(_ anchor: ReadingAnchor) async {
+        if !layout.isOnScreen(anchor.id) {
+            withoutAnimation { position.scrollTo(id: anchor.id, anchor: .top) }
+        }
+        var previous: CGFloat?
+        for _ in 0..<80 {
+            try? await Task.sleep(for: .milliseconds(50))
+            if Task.isCancelled { return }
+            guard let stop = layout.nextStop(toward: anchor) else { return }
+            // As close as the end of the service allows.
+            if let previous, abs(previous - layout.readableTop) < 0.5 { return }
+            previous = layout.readableTop
+            layout.scrollToContentY?(stop)
+        }
+    }
+
+    /// Text is about to be laid out again under the reader: keep the same lines at the top,
+    /// stepping back to them if the relayout moved them off the page.
     private func holdReadingPosition() {
         layout.pin()
         relayoutTask?.cancel()
         relayoutTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(600))
+            try? await Task.sleep(for: .milliseconds(300))
+            if Task.isCancelled { return }
+            if jumpTask == nil, let anchor = layout.anchor { await seek(anchor) }
             if Task.isCancelled { return }
             layout.unpin()
             relayoutTask = nil

@@ -5,6 +5,7 @@ struct HomeView: View {
     @Environment(ReadingSettings.self) private var settings
     @Environment(UserLibrary.self) private var library
     @Environment(LocationService.self) private var location
+    @Environment(ChumashSettings.self) private var chumash
     @State private var showSettings = false
 
     @Environment(DeviceContext.self) private var device
@@ -22,23 +23,21 @@ struct HomeView: View {
                 case .spread(let pages):
                     // Scroll the service index without losing the current prayer.
                     HStack(spacing: pages.gutter - 2 * pageInset) {
-                        today(moment, includeServices: false, includePickers: true)
+                        today(moment, includeServices: false)
                             .frame(width: pages.left + 2 * pageInset)
                             .environment(\.layoutDirection, direction)
-                        serviceIndex(moment, includePickers: false)
+                        serviceIndex(moment)
                             .frame(width: pages.right + 2 * pageInset)
                             .environment(\.layoutDirection, direction)
                     }
                     .environment(\.layoutDirection, .leftToRight)
                 case .tabletop(let top, let gap):
-                    // The pickers are controls: below the fold, leaving Continue in view above it.
                     VStack(spacing: gap) {
-                        today(moment, includeServices: false, includePickers: false).frame(height: top)
-                        serviceIndex(moment, includePickers: true)
+                        tabletopToday(moment).frame(height: top)
+                        tabletopServices(moment)
                     }
-                    .toolbarTitleDisplayMode(.inline)
                 case .page:
-                    today(moment, includeServices: true, includePickers: true)
+                    today(moment, includeServices: true)
                 }
             }
             .navigationSubtitle("\(moment.weekdayName) · \(moment.hebrewDateEnglish)")
@@ -62,11 +61,18 @@ struct HomeView: View {
         .modifier(HomeSnapshotHooks(showSettings: $showSettings))
     }
 
-    private func today(_ moment: JewishClock.Moment, includeServices: Bool, includePickers: Bool) -> some View {
-        ScrollView {
+    private func today(_ moment: JewishClock.Moment, includeServices: Bool) -> some View {
+        @Bindable var settings = settings
+        return ScrollView {
             VStack(spacing: 18) {
                 NowCard(moment: moment, nusach: settings.nusach)
-                if includePickers { pickers }
+                WeeklyParshaCard(week: chumash.calendar.week(containing: moment.hebrewDay), compact: true)
+                VStack(spacing: 12) {
+                    if settings.nusach.hasEnglish {
+                        LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
+                    }
+                    NusachPicker(nusach: $settings.nusach)
+                }
                 continueCardIfAny
                 if includeServices { servicesGrid(moment: moment) }
                 browseAll
@@ -78,25 +84,45 @@ struct HomeView: View {
         }
     }
 
-    private var pickers: some View {
+    /// The upper half on a table: the cards side by side, so neither is cut off at the fold.
+    private func tabletopToday(_ moment: JewishClock.Moment) -> some View {
         @Bindable var settings = settings
-        return VStack(spacing: 12) {
-            if settings.nusach.hasEnglish {
-                LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
+        return ScrollView {
+            VStack(spacing: 14) {
+                HStack(alignment: .top, spacing: 14) {
+                    NowCard(moment: moment, nusach: settings.nusach)
+                        .frame(maxWidth: .infinity)
+                    WeeklyParshaCard(week: chumash.calendar.week(containing: moment.hebrewDay), compact: true)
+                        .frame(maxWidth: .infinity)
+                }
+                HStack(spacing: 12) {
+                    if settings.nusach.hasEnglish {
+                        LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
+                    }
+                    NusachPicker(nusach: $settings.nusach)
+                }
             }
-            NusachPicker(nusach: $settings.nusach)
+            .padding(.horizontal, pageInset)
+            .padding(.vertical, 6)
         }
     }
 
-    private func serviceIndex(_ moment: JewishClock.Moment, includePickers: Bool) -> some View {
-        List {
-            if includePickers {
-                Section {
-                    pickers
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
+    private func tabletopServices(_ moment: JewishClock.Moment) -> some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                continueCardIfAny
+                servicesGrid(moment: moment)
+                browseAll
+                footer
             }
+            .padding(.horizontal, pageInset)
+            .padding(.top, 6)
+            .padding(.bottom, 32)
+        }
+    }
+
+    private func serviceIndex(_ moment: JewishClock.Moment) -> some View {
+        List {
             Section {
                 serviceRows([.shacharit, .mincha, .maariv, .bedtimeShema], current: moment.slot)
             } header: {

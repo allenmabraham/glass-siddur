@@ -17,6 +17,9 @@ enum HingeStatus: Equatable { case closed, partiallyOpen, fullyOpen }
 final class DeviceContext {
     static let shared = DeviceContext()
     var hinge: HingeStatus?
+    /// The vertical crease of the open inner display, in window coordinates. Sheets and other
+    /// views that don't fill the window find it here, since their own geometry may not report it.
+    var crease: CGRect?
 
     /// True on a foldable whose hinge is not closed, that is when the inner display is in use.
     var isOpen: Bool { hinge.map { $0 != .closed } ?? false }
@@ -55,7 +58,14 @@ struct HingeObserver: ViewModifier {
     func body(content: Content) -> some View {
         #if canImport(SwiftUICore, _version: 8.0.85)
         if #available(iOS 27.1, macOS 27.1, *) {
-            content.onHingeChange { _, context in
+            content
+                .onGeometryChange(for: CGRect?.self) { proxy in
+                    let origin = proxy.frame(in: .global).origin
+                    return proxy.foldRegions.first { $0.axis == .vertical }?.frame.offsetBy(dx: origin.x, dy: origin.y)
+                } action: { crease in
+                    DeviceContext.shared.crease = crease
+                }
+                .onHingeChange { _, context in
                 DeviceContext.shared.hinge = context.hinge.map { hinge in
                     hinge.status == .closed ? .closed : hinge.status == .fullyOpen ? .fullyOpen : .partiallyOpen
                 }
@@ -207,6 +217,27 @@ extension View {
             self.frame(height: top)
                 .frame(maxHeight: .infinity, alignment: .top)
         }
+    }
+}
+
+/// Gives sheet content the open Duo's crease in its own coordinates, as two page widths
+/// and the gutter between them, or nil when the content doesn't straddle the crease.
+struct CreaseReader<Content: View>: View {
+    @ViewBuilder var content: (SpreadPages?) -> Content
+    @Environment(DeviceContext.self) private var device
+
+    var body: some View {
+        GeometryReader { proxy in
+            content(pages(in: proxy))
+        }
+    }
+
+    private func pages(in proxy: GeometryProxy) -> SpreadPages? {
+        let origin = proxy.frame(in: .global).origin
+        let crease = proxy.foldRegions.first { $0.axis == .vertical }?.frame
+            ?? device.crease.map { $0.offsetBy(dx: -origin.x, dy: -origin.y) }
+        guard let crease, crease.minX > 160, proxy.size.width - crease.maxX > 160 else { return nil }
+        return SpreadPages(left: crease.minX, gutter: crease.width, right: proxy.size.width - crease.maxX)
     }
 }
 

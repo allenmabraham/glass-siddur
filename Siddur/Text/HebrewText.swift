@@ -21,8 +21,10 @@ enum HebrewText {
 
     static func strip(_ text: String, vowels: Bool, cantillation stripCantillation: Bool) -> String {
         guard vowels || stripCantillation else { return text }
+        // Paseq is a ta'am set between words with a space either side.
+        let source = stripCantillation ? text.replacingOccurrences(of: " \u{05C0} ", with: " ") : text
         var out = String.UnicodeScalarView()
-        for scalar in text.unicodeScalars {
+        for scalar in source.unicodeScalars {
             if vowels && nikud.contains(scalar) { continue }
             if stripCantillation && cantillation.contains(scalar) { continue }
             out.append(scalar)

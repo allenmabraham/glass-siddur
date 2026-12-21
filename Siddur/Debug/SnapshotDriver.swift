@@ -76,7 +76,7 @@ final class SnapshotDriver {
             Scenario(name: "10-reader-large-david", wait: 1.5) { _ in
                 settings.bilingualLayout = .automatic; settings.fontScale = 1.5; settings.hebrewFontID = "he.david"
             },
-            Scenario(name: "11-reader-dark", wait: 1.5) { _ in settings.fontScale = 1.0; settings.hebrewFontID = "he.frank"; settings.theme = .dark },
+            Scenario(name: "11-reader-dark", wait: 1.5) { _ in settings.fontScale = 1.0; settings.hebrewFontID = FontCatalog.hebrew[0].id; settings.theme = .dark },
             Scenario(name: "12-reader-no-nikud", wait: 1.5) { _ in settings.theme = .light; settings.showVowels = false },
             Scenario(name: "13-typography-sheet", wait: 2) { _ in settings.showVowels = true; self.showTypography = true },
             Scenario(name: "14-kabbalat-shabbat", wait: 6) { c in
@@ -91,12 +91,91 @@ final class SnapshotDriver {
             Scenario(name: "19-settings", wait: 2) { c in c.tab.wrappedValue = .today; self.showSettings = true },
         ]
 
+        let chumash = ChumashSettings.shared
+        let progress = ShnayimMikraProgress.shared
+        let week = chumash.currentWeek()
+        let parsha = week.parshiyot.first ?? 0
+        let chumashScenarios: [Scenario] = [
+            Scenario(name: "c00-today", wait: 2.5) { c in
+                settings.theme = .light; settings.nusach = .ashkenaz; setLanguage(.hebrew)
+                settings.fontScale = 1; settings.showVowels = true; settings.showCantillation = true
+                chumash.mode = .verse; chumash.rashi = .collapsed; chumash.studyShowsOnkelos = true
+                chumash.englishNames = false; chumash.rashiScript = false; settings.hebrewFontID = FontCatalog.hebrew[0].id
+                for aliyah in 0..<7 { progress.setComplete(aliyah < 2, parsha: parsha, aliyah: aliyah, cycle: week.cycleYear) }
+                c.tab.wrappedValue = .today; c.todayPath.wrappedValue = []
+            },
+            Scenario(name: "c01-chumash-home", wait: 2) { c in c.tab.wrappedValue = .chumash; c.chumashPath.wrappedValue = [] },
+            Scenario(name: "c02-parsha", wait: 2) { c in c.chumashPath.wrappedValue = [.parsha(parsha)] },
+            Scenario(name: "c03-verse-hebrew", wait: 3) { c in c.chumashPath.wrappedValue = [.parsha(parsha), .chumash(.parsha(parsha), focus: nil)] },
+            Scenario(name: "c04-verse-hebrew-tap", wait: 1.5) { _ in
+                self.selectedRow = ChumashLibrary.parsha(parsha).map { "\($0.range.start.key)m1m2t" }
+            },
+            Scenario(name: "c05-verse-rashi-inline", wait: 1.5) { _ in self.selectedRow = nil; chumash.rashi = .inline },
+            Scenario(name: "c06-verse-bilingual", wait: 1.5) { _ in setLanguage(.bilingual) },
+            Scenario(name: "c07-aliyah-mode", wait: 2) { _ in chumash.rashi = .collapsed; chumash.mode = .aliyah },
+            Scenario(name: "c08-aliyah-second-pass", wait: 2) { _ in self.jumpTarget = "p\(ReadingSegment.anchor(parsha: parsha, aliyah: 0))~2" },
+            Scenario(name: "c09-passage-targum", wait: 2) { _ in chumash.mode = .passage; self.jumpTarget = "pass~t" },
+            Scenario(name: "c10-study-rashi", wait: 2) { _ in chumash.mode = .study; chumash.rashi = .inline; self.jumpTarget = nil },
+            Scenario(name: "c11-jump-third", wait: 2) { _ in chumash.rashi = .collapsed; self.jumpTarget = ReadingSegment.anchor(parsha: parsha, aliyah: 2) },
+            Scenario(name: "c12-dark", wait: 1.5) { _ in settings.theme = .dark },
+            Scenario(name: "c13-sepia-no-nikud", wait: 1.5) { _ in
+                settings.theme = .sepia; settings.showVowels = false; settings.showCantillation = false
+            },
+            Scenario(name: "c14-large-type", wait: 1.5) { _ in
+                settings.theme = .light; settings.showVowels = true; settings.showCantillation = true; settings.fontScale = 1.6
+            },
+            Scenario(name: "c15-typography", wait: 2) { _ in settings.fontScale = 1; self.showTypography = true },
+            Scenario(name: "c15a-shevii-verse", wait: 3) { c in
+                self.showTypography = false; chumash.mode = .verse
+                c.chumashPath.wrappedValue = [.parsha(parsha), .chumash(.parsha(parsha), focus: ReadingSegment.anchor(parsha: parsha, aliyah: 6))]
+            },
+            Scenario(name: "c15b-shevii-aliyah", wait: 2.5) { _ in chumash.mode = .aliyah },
+            Scenario(name: "c15c-shevii-passage", wait: 2.5) { _ in chumash.mode = .passage },
+            Scenario(name: "c15d-shevii-study", wait: 2.5) { _ in chumash.mode = .study },
+            Scenario(name: "c15e-shevii-verse-again", wait: 2.5) { _ in chumash.mode = .verse },
+            Scenario(name: "c15f-zoom-in", wait: 2.5) { _ in settings.fontScale = 1.6 },
+            Scenario(name: "c15g-zoom-out", wait: 2.5) { _ in settings.fontScale = 1 },
+            Scenario(name: "c16-perek", wait: 3) { c in
+                self.showTypography = false; chumash.mode = .verse; setLanguage(.hebrew)
+                c.chumashPath.wrappedValue = [.chumashBook(0), .chumash(.chapter(book: 0, chapter: 1), focus: nil)]
+            },
+            Scenario(name: "c17-book", wait: 2) { c in c.chumashPath.wrappedValue = [.chumashBook(0)] },
+            Scenario(name: "c17a-perek-32", wait: 3) { c in
+                c.chumashPath.wrappedValue = [.chumashBook(0), ChumashBookView.route(book: 0, chapter: 32)]
+            },
+            Scenario(name: "c18-settings", wait: 2) { c in
+                c.chumashPath.wrappedValue = []; c.tab.wrappedValue = .today; self.showSettings = true
+            },
+            Scenario(name: "c19-chumash-tab", wait: 2) { c in
+                self.showSettings = false; c.tab.wrappedValue = .chumash; c.chumashPath.wrappedValue = []
+            },
+            Scenario(name: "c19-rashi-script", wait: 3) { c in
+                chumash.mode = .study; chumash.rashi = .inline; chumash.rashiScript = true
+                c.chumashPath.wrappedValue = [.parsha(parsha), .chumash(.parsha(parsha), focus: nil)]
+            },
+            Scenario(name: "c20-font-noto", wait: 2) { _ in chumash.rashiScript = false; chumash.rashi = .collapsed; chumash.mode = .verse; settings.hebrewFontID = "he.noto" },
+            Scenario(name: "c21-font-cardo", wait: 2) { _ in settings.hebrewFontID = "he.cardo" },
+            Scenario(name: "c22-english-names", wait: 2) { c in
+                settings.hebrewFontID = FontCatalog.hebrew[0].id; chumash.englishNames = true; c.chumashPath.wrappedValue = []
+            },
+            Scenario(name: "c23-english-names-parsha", wait: 2) { c in c.chumashPath.wrappedValue = [.parsha(parsha)] },
+            Scenario(name: "c24-done", wait: 0.5) { c in
+                chumash.englishNames = false; c.chumashPath.wrappedValue = []
+            },
+        ]
+
         try? await Task.sleep(for: .seconds(1.5))
         #if os(macOS)
         NSApp.activate()
         NSApp.windows.first?.makeKeyAndOrderFront(nil)
         #endif
-        for scenario in scenarios {
+        let environment = ProcessInfo.processInfo.environment
+        var selected = environment["SIDDUR_SNAPSHOT_SET"] == "chumash" ? chumashScenarios : scenarios
+        // A comma-separated list of name prefixes, e.g. "c00,c15", to retake a few.
+        if let only = environment["SIDDUR_SNAPSHOT_ONLY"]?.split(separator: ",") {
+            selected = selected.filter { scenario in only.contains { scenario.name.hasPrefix($0) } }
+        }
+        for scenario in selected {
             withAnimation(nil) { scenario.apply(controls) }
             try? await Task.sleep(for: .seconds(scenario.wait))
             #if os(macOS)

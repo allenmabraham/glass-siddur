@@ -1,0 +1,14 @@
+{
+  "name": "siddur-tools",
+  "private": true,
+  "description": "Build-time scripts that bundle Sefaria texts into the app. Not shipped.",
+  "scripts": {
+    "fetch-texts": "node fetch-texts.js",
+    "fetch-chumash": "node fetch-chumash.js",
+    "parsha-fixtures": "node make-parsha-fixtures.mjs"
+  },
+  "devDependencies": {
+    "@hebcal/core": "6.17.2",
+    "@hebcal/leyning": "10.1.1"
+  }
+}

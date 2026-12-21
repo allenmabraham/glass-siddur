@@ -5,25 +5,33 @@ import SwiftUI
 /// the conventions of a traditional printed siddur.
 @MainActor
 enum StyledText {
-    static func hebrew(_ html: String, settings: ReadingSettings) -> Text {
+    /// `scale` sets secondary texts (Targum, commentary) smaller than the body, as a printed Chumash does;
+    /// `face` overrides the chosen Hebrew font, e.g. Rashi script for Rashi.
+    static func hebrew(_ html: String, settings: ReadingSettings, scale: CGFloat = 1, face: FontChoice? = nil) -> Text {
         let runs = HTMLText.runs(from: html).map { run -> StyledRun in
             var r = run
             r.text = HebrewText.strip(run.text, vowels: !settings.showVowels, cantillation: !settings.showCantillation)
             return r
         }
+        let size = settings.hebrewPointSize * scale
+        let face = face ?? settings.hebrewFont
+        // A commentary in Rashi script sets its opening words in bold square letters, as printed.
+        let square = settings.hebrewFont
+        let boldInSquare = face.id == FontCatalog.rashiScript.id
         return build(runs,
-                     body: settings.hebrewBodyFont,
-                     small: settings.hebrewSmallFont,
-                     bold: settings.hebrewFont.boldFont(size: settings.hebrewPointSize),
-                     boldSmall: settings.hebrewFont.boldFont(size: settings.hebrewPointSize * 0.78))
+                     body: face.font(size: size),
+                     small: face.font(size: size * 0.78),
+                     bold: boldInSquare ? square.boldFont(size: size) ?? square.font(size: size).bold() : face.boldFont(size: size),
+                     boldSmall: boldInSquare ? square.boldFont(size: size * 0.78) ?? square.font(size: size * 0.78).bold() : face.boldFont(size: size * 0.78))
     }
 
-    static func english(_ html: String, settings: ReadingSettings) -> Text {
-        build(HTMLText.runs(from: html),
-              body: settings.englishBodyFont,
-              small: settings.englishSmallFont,
-              bold: settings.englishFont.boldFont(size: settings.englishPointSize),
-              boldSmall: settings.englishFont.boldFont(size: settings.englishPointSize * 0.8))
+    static func english(_ html: String, settings: ReadingSettings, scale: CGFloat = 1) -> Text {
+        let size = settings.englishPointSize * scale
+        return build(HTMLText.runs(from: html),
+                     body: settings.englishFont.font(size: size),
+                     small: settings.englishFont.font(size: size * 0.8),
+                     bold: settings.englishFont.boldFont(size: size),
+                     boldSmall: settings.englishFont.boldFont(size: size * 0.8))
     }
 
     /// True when a paragraph is entirely an instruction (all runs small) —

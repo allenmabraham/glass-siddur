@@ -1,10 +1,11 @@
 import SwiftUI
 
-enum AppTab: Hashable { case today, library, saved, search }
+enum AppTab: Hashable { case today, chumash, library, saved, search }
 
 struct RootView: View {
     @State private var tab: AppTab = .today
     @State private var todayPath: [Route] = []
+    @State private var chumashPath: [Route] = []
     @State private var libraryPath: [Route] = []
     @State private var savedPath: [Route] = []
     @State private var searchPath: [Route] = []
@@ -13,6 +14,7 @@ struct RootView: View {
     struct Controls {
         var tab: Binding<AppTab>
         var todayPath: Binding<[Route]>
+        var chumashPath: Binding<[Route]>
         var libraryPath: Binding<[Route]>
     }
 
@@ -21,6 +23,12 @@ struct RootView: View {
             Tab("Today", systemImage: "sun.horizon", value: .today) {
                 NavigationStack(path: $todayPath) {
                     HomeView()
+                        .navigationDestination(for: Route.self) { RouteView(route: $0) }
+                }
+            }
+            Tab("Chumash", systemImage: "book.closed", value: .chumash) {
+                NavigationStack(path: $chumashPath) {
+                    ChumashHomeView()
                         .navigationDestination(for: Route.self) { RouteView(route: $0) }
                 }
             }
@@ -51,11 +59,11 @@ struct RootView: View {
         .task {
             let driver = SnapshotDriver.shared
             if SnapshotDriver.auditDirectory != nil {
-                await driver.runAudit(controls: Controls(tab: $tab, todayPath: $todayPath, libraryPath: $libraryPath))
+                await driver.runAudit(controls: Controls(tab: $tab, todayPath: $todayPath, chumashPath: $chumashPath, libraryPath: $libraryPath))
                 return
             }
             guard driver.isEnabled else { return }
-            await driver.run(controls: Controls(tab: $tab, todayPath: $todayPath, libraryPath: $libraryPath))
+            await driver.run(controls: Controls(tab: $tab, todayPath: $todayPath, chumashPath: $chumashPath, libraryPath: $libraryPath))
         }
         #endif
     }

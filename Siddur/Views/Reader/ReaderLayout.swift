@@ -77,6 +77,12 @@ final class ReaderLayout {
 
     static let restoreBudget = 24
 
+    /// What keeps changing while a relayout is still settling: the scrollable range,
+    /// the anchor's frame, and the page's position.
+    var settleState: [CGFloat] {
+        [maxReadableTop, readableTop, anchor.flatMap { measured[$0.id]?.minY } ?? -1]
+    }
+
     func unpin() {
         isPinned = false
         lastRestore = nil

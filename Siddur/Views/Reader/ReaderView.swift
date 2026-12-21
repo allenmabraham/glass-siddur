@@ -208,9 +208,12 @@ struct ReaderView: View {
         .onScrollPhaseChange { _, phase in
             layout.isScrolling = phase.isScrolling
             if phase == .interacting, pinchBase == nil {
-                // A finger dragging the page takes over from a jump in progress.
+                // A finger dragging the page takes over from a jump or a hold in progress.
                 jumpTask?.cancel()
                 jumpTask = nil
+                relayoutTask?.cancel()
+                relayoutTask = nil
+                layout.unpin()
             }
             if phase == .idle {
                 layout.scrollingEnded()
@@ -267,9 +270,20 @@ struct ReaderView: View {
         relayoutTask?.cancel()
         relayoutTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(300))
-            if Task.isCancelled { return }
-            if jumpTask == nil, let anchor = layout.anchor { await seek(anchor) }
-            if Task.isCancelled { return }
+            // The lazy stack re-measures rows it had sized for the old text up to a second
+            // later, without moving the page; letting go before then leaves the page wherever
+            // that puts it. So hold until the layout has been still for a while.
+            var quiet = 0
+            var rounds = 0
+            while quiet < 3, rounds < 24 {
+                rounds += 1
+                if Task.isCancelled { return }
+                if jumpTask == nil, let anchor = layout.anchor { await seek(anchor) }
+                let before = layout.settleState
+                try? await Task.sleep(for: .milliseconds(250))
+                if Task.isCancelled { return }
+                quiet = layout.settleState == before ? quiet + 1 : 0
+            }
             layout.unpin()
             relayoutTask = nil
         }

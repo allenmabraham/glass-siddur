@@ -8,11 +8,36 @@ A native iOS 26 & iOS 27 siddur with Liquid Glass UI. Hebrew on the right, Engli
 - **Synced translation**: each paragraph is one row, Hebrew right / English left, aligned at the top. Tap a paragraph to highlight it with its translation. In Hebrew-only mode a tap reveals the English beneath that paragraph (and vice versa). When type gets large on a phone the pair stacks automatically (Hebrew above English); this is the "Auto" layout, and side-by-side or stacked can be forced.
 - **Hebrew by default, as on paper**: a single screen (any iPhone, or iPhone Duo closed) shows the Hebrew alone. Open an iPhone Duo and the translation appears beside it, the two pages having room for both. Each surface keeps its own choice, and Settings can switch the separate open-display choice off.
 - **Language switch on the front screen**: עברית · Both · English, editing the choice for the screen in view. Also in the reader's bottom bar (or vertical bar on Duo).
-- **Typography**: pinch to zoom or use the slider; Hebrew faces Frank Ruhl (default), David, Noto Serif, SF Hebrew, Arial Hebrew, Times; English faces New York (default), San Francisco, Charter, Georgia, Palatino, Iowan, Baskerville, Hoefler, Avenir, Times. Line spacing, side-by-side or stacked bilingual layout, vowels and cantillation toggles, light/sepia/dark.
+- **Typography**: pinch to zoom or use the slider; Hebrew faces Ezra SIL (default, a printed-Tanakh face that places every nikud and ta'amim mark), Noto Serif, Cardo, Frank Ruhl, David, SF Hebrew, Arial Hebrew, Times, chosen in Settings → Reading → Hebrew typeface or the reader's text sheet. Frank Ruhl and David have no cantillation glyphs and are grouped apart; English faces New York (default), San Francisco, Charter, Georgia, Palatino, Iowan, Baskerville, Hoefler, Avenir, Times. Line spacing, side-by-side or stacked bilingual layout, vowels and cantillation toggles, light/sepia/dark.
 - **Traditional page**: bold opening words, small gray rubrics for instructions, Hebrew headings between hairlines with spaced small-cap English beneath, as in a printed Orthodox siddur.
 - **Today**: Hebrew date, Shabbat / Rosh Chodesh awareness, and the service for the current time (optional location for real sunrise and sunset).
 - **Fully offline from install**: every prayer of every nusach (844 prayers, about 10 MB of JSON) ships inside the app. No download, no connection needed, ever. Sefaria is only contacted if a ref is somehow missing from the bundle.
 - Bookmarks, continue reading, search by English or Hebrew title.
+- **Shnayim Mikra and Chumash**: the whole Torah offline, with this week's parsha, aliyah progress and four reading structures. See [Chumash](#chumash).
+
+## Chumash
+
+| Today | Verse by verse | Chumash study |
+|---|---|---|
+| <img src="docs/screenshots/chumash/iphone-today.jpg" width="250" alt="This week's parsha on Today"> | <img src="docs/screenshots/chumash/iphone-verse-bilingual.jpg" width="250" alt="Each pasuk twice, then Onkelos, with English and Rashi"> | <img src="docs/screenshots/chumash/iphone-study-rashi.jpg" width="250" alt="Mikra once with inline Rashi"> |
+
+| iPhone Duo open | iPad landscape |
+|---|---|
+| <img src="docs/screenshots/chumash/duo-open-bilingual.jpg" width="420" alt="English and Rashi on the left page, Hebrew on the right"> | <img src="docs/screenshots/chumash/ipad-landscape-bilingual.jpg" width="420" alt="Aliyot sidebar with two text columns"> |
+
+More: [Duo cover](docs/screenshots/chumash/duo-cover-verse.jpg) · [Duo tabletop](docs/screenshots/chumash/duo-tabletop-study.jpg) · [Rashi script](docs/screenshots/chumash/iphone-rashi-script.jpg) · [Hebrew typefaces](docs/screenshots/chumash/iphone-hebrew-typefaces.jpg) · [English parsha names](docs/screenshots/chumash/iphone-english-names.jpg).
+
+- **All 54 parshiyot, offline**: Mikra with nikud and ta'amim, Targum Onkelos, Rashi (Hebrew and English) and an English translation, divided into seven aliyot plus maftir. The bundle is 2.2 MB (five DEFLATE-compressed books plus an 11 KB index); a book is inflated only when opened and at most two stay in memory.
+- **Reading structures**, switchable from the reader toolbar:
+  - *Verse by verse* (default): each pasuk twice in Mikra, then once in Onkelos.
+  - *Aliyah by aliyah*: the aliyah twice, then its Onkelos.
+  - *Whole parsha*: the parsha twice, then all of Onkelos.
+  - *Chumash study*: Mikra once, with Onkelos, English and Rashi as you choose.
+- **Rashi** stays hidden, appears as a chip under each pasuk, or runs inline. Hebrew follows the app's font, nikud and cantillation settings, or Rashi script (Settings → Torah reading) with the dibur hamatchil in bold square letters, as printed; English follows the English font and language switch.
+- **Parsha names in Hebrew** (פרשת ויחי, ויקהל־פקודי, בראשית פרק לב) in titles, cards and lists. Settings → Torah reading → Parsha names switches them to English transliterations (Vayechi).
+- **This week's parsha** comes from the Hebrew calendar (`ParshaCalendar`). It handles leap years, joined parshiyot and festival Shabbatot, uses the Diaspora schedule by default and switches to Israel in Settings → Torah reading. After Shabbat ends at sunset, it moves on to the next week. The schedule is checked against Hebcal for every Shabbat of 5750–5870 in both locations.
+- **Navigation and progress**: Today shows the weekly card. The Chumash tab browses by sefer, parsha or perek. Each aliyah has a dot to jump to it and a mark to check it off. Progress is saved locally for each week's cycle. When an aliyah is finished, the reader offers to mark it read and go to the next.
+- **Layouts**: a single column on iPhone and the Duo cover, with toolbar controls in the cover's vertical glass bar. Opening the Duo gives facing pages: translation and English Rashi on the left, Hebrew on the right, or aliyot and controls opposite Hebrew-only text. On a tabletop Duo the text is on the upright half and aliyot on the flat half. iPad adds an aliyot sidebar and, when wide enough, two text columns.
 
 ## iPhone Duo
 
@@ -94,6 +119,8 @@ while [ ! -e "$DIR/ALL-DONE" ]; do
 done
 ```
 
+Add `SIMCTL_CHILD_SIDDUR_SNAPSHOT_SET=chumash` to walk the Chumash screens instead (Today's parsha card, the reader in each structure, Rashi, themes, large type, perek and book views). Add `SIMCTL_CHILD_SIDDUR_SNAPSHOT_ONLY=c00,c01,c15` to take only the scenarios whose names start with one of those prefixes.
+
 On macOS the same driver captures its own window directly, which is how the app was first exercised before Xcode was installed:
 
 ```sh
@@ -111,16 +138,18 @@ SIDDUR_SNAPSHOT_DIR=/tmp/shots /tmp/Siddur.app/Contents/MacOS/Siddur
 
 ```
 Siddur/
-  App/         SiddurApp, RootView (tabs: Today, Library, Saved, Search)
-  Models/      Nusach, SiddurNode (TOC), PrayerText, ServiceSlot
+  App/         SiddurApp, RootView (tabs: Today, Chumash, Library, Saved, Search)
+  Models/      Nusach, SiddurNode (TOC), PrayerText, ServiceSlot,
+               Chumash (books, parshiyot, aliyot), ShnayimMikra (reading order for each structure)
   Services/    SefariaClient (v3 texts API), TextRepository (memory+disk cache),
-               SiddurLibrary (bundled TOCs), JewishClock (Hebrew date, sunrise/sunset), LocationService
-  Settings/    ReadingSettings, FontCatalog, UserLibrary (bookmarks)
+               SiddurLibrary (bundled TOCs), JewishClock (Hebrew date, sunrise/sunset), LocationService,
+               ChumashLibrary (bundled Torah, decoded on demand), ParshaCalendar (weekly parsha, Diaspora/Israel)
+  Settings/    ReadingSettings, FontCatalog, UserLibrary (bookmarks), ChumashSettings (structure, Rashi, progress)
   Text/        HTMLText (Sefaria HTML -> styled runs), HebrewText (nikud stripping)
-  Views/       Home, Browse, Reader, Settings, Components (Backdrop, glass pickers, Brand, Fold)
+  Views/       Home, Browse, Reader, Chumash, Settings, Components (Backdrop, glass pickers, Brand, Fold)
   Debug/       SnapshotDriver (Debug-only screenshot walkthrough, iOS and macOS),
                GeometryProbe (logs window, safe area, fold and hinge; `log show --predicate 'subsystem == "com.rowshr.siddur"'`)
-  Resources/   Indices/*.json (compact Sefaria TOCs), Fonts/ (OFL), Assets.xcassets
+  Resources/   Indices/*.json (compact Sefaria TOCs), Chumash/ (Torah bundle), Fonts/ (OFL), Assets.xcassets
 ```
 
 ## Data
@@ -136,4 +165,14 @@ The script pulls `https://www.sefaria.org/api/v3/texts/{ref}?version=hebrew&vers
 
 Coverage note: Sefaria's English is incomplete. Of the 844 prayers, 435 have Hebrew only (195 in Ashkenaz, 118 in Sefard, 81 in Edot HaMizrach, all 47 in Ari); those read as Hebrew regardless of the language setting.
 
-Hebrew: The Metsudah Siddur (1981). English: translation based on the Metsudah linear siddur by Avrohom Davis. Chabad text: Wikisource (Hebrew only). Fonts: Frank Ruhl Libre, David Libre, Noto Serif Hebrew under the SIL Open Font License (see `Resources/Fonts/OFL-*.txt`).
+The Chumash bundle (`Resources/Chumash`) is produced by:
+
+```sh
+cd Tools && npm install
+node fetch-chumash.js                # all five books; or name some, e.g. Genesis
+npm run parsha-fixtures              # regenerates SiddurTests/Fixtures/parsha-schedule.json from Hebcal
+```
+
+It fetches each book's Mikra, Onkelos, Rashi and English from Sefaria, takes aliyot and maftir from `@hebcal/leyning`, and writes `chumash-index.json` plus one raw-DEFLATE `<book>.chumash` per book. The exact Sefaria versions and their licenses are recorded in the index. Mikra: Miqra according to the Masorah (CC-BY-SA). Onkelos, Rashi and English: Metsudah Publications, 2009 (Onkelos CC-BY-NC, the rest CC-BY).
+
+Hebrew: The Metsudah Siddur (1981). English: translation based on the Metsudah linear siddur by Avrohom Davis. Chabad text: Wikisource (Hebrew only). Fonts: Ezra SIL, Cardo, Noto Serif Hebrew, Noto Rashi Hebrew, Frank Ruhl Libre, David Libre under the SIL Open Font License (see `Resources/Fonts/OFL-*.txt`). Ezra SIL is bundled unmodified, as its Reserved Font Names require.

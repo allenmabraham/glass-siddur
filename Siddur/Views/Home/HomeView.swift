@@ -5,6 +5,7 @@ struct HomeView: View {
     @Environment(ReadingSettings.self) private var settings
     @Environment(UserLibrary.self) private var library
     @Environment(LocationService.self) private var location
+    @Environment(ChumashSettings.self) private var chumash
     @State private var showSettings = false
 
     @Environment(DeviceContext.self) private var device
@@ -32,8 +33,8 @@ struct HomeView: View {
                     .environment(\.layoutDirection, .leftToRight)
                 case .tabletop(let top, let gap):
                     VStack(spacing: gap) {
-                        today(moment, includeServices: false).frame(height: top)
-                        serviceIndex(moment)
+                        tabletopToday(moment).frame(height: top)
+                        tabletopServices(moment)
                     }
                 case .page:
                     today(moment, includeServices: true)
@@ -65,6 +66,7 @@ struct HomeView: View {
         return ScrollView {
             VStack(spacing: 18) {
                 NowCard(moment: moment, nusach: settings.nusach)
+                WeeklyParshaCard(week: chumash.calendar.week(containing: moment.hebrewDay), compact: true)
                 VStack(spacing: 12) {
                     if settings.nusach.hasEnglish {
                         LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
@@ -73,6 +75,43 @@ struct HomeView: View {
                 }
                 continueCardIfAny
                 if includeServices { servicesGrid(moment: moment) }
+                browseAll
+                footer
+            }
+            .padding(.horizontal, pageInset)
+            .padding(.top, 6)
+            .padding(.bottom, 32)
+        }
+    }
+
+    /// The upper half on a table: the cards side by side, so neither is cut off at the fold.
+    private func tabletopToday(_ moment: JewishClock.Moment) -> some View {
+        @Bindable var settings = settings
+        return ScrollView {
+            VStack(spacing: 14) {
+                HStack(alignment: .top, spacing: 14) {
+                    NowCard(moment: moment, nusach: settings.nusach)
+                        .frame(maxWidth: .infinity)
+                    WeeklyParshaCard(week: chumash.calendar.week(containing: moment.hebrewDay), compact: true)
+                        .frame(maxWidth: .infinity)
+                }
+                HStack(spacing: 12) {
+                    if settings.nusach.hasEnglish {
+                        LanguageModePicker(mode: settings.languageModeBinding(open: device.isOpen))
+                    }
+                    NusachPicker(nusach: $settings.nusach)
+                }
+            }
+            .padding(.horizontal, pageInset)
+            .padding(.vertical, 6)
+        }
+    }
+
+    private func tabletopServices(_ moment: JewishClock.Moment) -> some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                continueCardIfAny
+                servicesGrid(moment: moment)
                 browseAll
                 footer
             }

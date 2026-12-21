@@ -42,6 +42,8 @@ jobs:
     steps:
       - name: Check out
         uses: actions/checkout@v5
+        with:
+          persist-credentials: false
 
       - name: Check required secrets
         env:

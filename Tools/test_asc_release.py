@@ -209,6 +209,16 @@ class ClientTests(QuietTestCase):
         self.assertEqual(transport.calls[0]["params"], {"limit": "200", "filter[app]": "app-1"})
         self.assertEqual(transport.calls[0]["headers"]["Authorization"], "Bearer test-token")
 
+    def test_pagination_refuses_links_off_the_api_host(self) -> None:
+        transport = FakeTransport()
+        transport.add(
+            "GET", "/v1/builds",
+            (200, {"data": [build("1", "VALID", "b1")], "links": {"next": "https://evil.example.com/v1/builds?cursor=x"}}),
+        )
+        with self.assertRaises(RuntimeError):
+            make_client(transport).get_all("/v1/builds")
+        self.assertEqual(len(transport.calls), 1)
+
     def test_server_errors_are_retried_then_raised(self) -> None:
         transport = FakeTransport()
         transport.add("GET", "/v1/apps", (503, {"errors": [{"status": "503", "title": "Unavailable"}]}))

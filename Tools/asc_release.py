@@ -292,6 +292,8 @@ class ASCClient:
             next_url = links.get("next") if isinstance(links, dict) else None
             if not next_url:
                 return items
+            if not str(next_url).startswith(f"{self.base_url}/"):
+                raise RuntimeError(f"Refusing to follow pagination link off the API host: {next_url}")
             payload = self.request("GET", str(next_url))
 
 

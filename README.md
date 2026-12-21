@@ -119,7 +119,7 @@ while [ ! -e "$DIR/ALL-DONE" ]; do
 done
 ```
 
-Add `SIMCTL_CHILD_SIDDUR_SNAPSHOT_SET=chumash` to walk the Chumash screens instead (Today's parsha card, the reader in each structure, Rashi, themes, large type, perek and book views).
+Add `SIMCTL_CHILD_SIDDUR_SNAPSHOT_SET=chumash` to walk the Chumash screens instead (Today's parsha card, the reader in each structure, Rashi, themes, large type, perek and book views). Add `SIMCTL_CHILD_SIDDUR_SNAPSHOT_ONLY=c00,c01,c15` to take only the scenarios whose names start with one of those prefixes.
 
 On macOS the same driver captures its own window directly, which is how the app was first exercised before Xcode was installed:
 

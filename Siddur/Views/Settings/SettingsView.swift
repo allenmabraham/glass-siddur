@@ -103,7 +103,6 @@ struct SettingsView: View {
         @Bindable var settings = settings
         Section {
             Toggle("Use location for sunrise & sunset", isOn: $settings.useLocation)
-                .onChange(of: settings.useLocation) { _, on in if on { location.requestIfNeeded() } }
             if settings.useLocation {
                 let m = JewishClock(location: location.coordinate).moment()
                 if let rise = m.sunrise, let set = m.sunset {
@@ -158,12 +157,13 @@ struct SettingsView: View {
         } header: {
             Text("Offline")
         } footer: {
-            Text("Every prayer of every nusach, and the Five Books with Onkelos, Rashi and English, are built into the app. Nothing needs to be downloaded, and no connection is required.")
+            Text("The available prayer texts and the Five Books with Onkelos, Rashi and English are built into the app. Some prayers lack text or English translations. Reading does not require a connection.")
         }
     }
 
     @ViewBuilder private var aboutSection: some View {
         Section("About") {
+            Link("Privacy Policy", destination: URL(string: "https://raw.githubusercontent.com/allenmabraham/glass-siddur/main/docs/privacy-policy.md")!)
             Link(destination: URL(string: "https://www.sefaria.org")!) {
                 LabeledContent("Texts", value: "Sefaria")
             }

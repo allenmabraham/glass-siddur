@@ -22,6 +22,9 @@ struct SiddurApp: App {
                 .modifier(AppColorSchemeReader())
                 .preferredColorScheme(settings.theme.colorScheme)
                 .tint(.brand)
+                .onChange(of: settings.useLocation, initial: true) { _, enabled in
+                    location.setEnabled(enabled)
+                }
         }
         #if os(macOS)
         .defaultSize(width: 420, height: 880)

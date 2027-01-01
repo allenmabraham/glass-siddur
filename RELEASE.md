@@ -26,7 +26,7 @@
    xcrun altool --upload-app -f build/export/Siddur.ipa -t ios --apiKey <KEY_ID> --apiIssuer <ISSUER_ID>
    ```
    `ExportOptions.plist` (not committed) needs `method` = `app-store-connect`, `teamID`, and `signingStyle` = `automatic`. An App Store Connect API key (Users and Access → Integrations) makes the upload non-interactive.
-4. In App Store Connect: attach the build to the 1.0.0 version, fill the listing from `docs/appstore/listing.md`, upload `docs/appstore/screenshots-6.9`, answer the export compliance question (no custom encryption; `ITSAppUsesNonExemptEncryption` is already false), and submit for review. TestFlight first is a good idea: the same build can go to internal testers right after upload.
+4. In App Store Connect: attach the build to the matching version, fill the listing and screenshot slots per `docs/appstore/listing.md`, and complete the privacy, age-rating, content-rights and export-compliance questions (`ITSAppUsesNonExemptEncryption` is false). Do not submit until text rights and attribution are cleared. TestFlight first is a good idea: the same build can go to internal testers right after upload.
 
 ## What is already in place
 

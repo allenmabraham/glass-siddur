@@ -16,7 +16,6 @@
 		0EF7192D43A6DBD9DB4507BF /* ChumashLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 159AD7E76BF0559DAF66EC4C /* ChumashLibrary.swift */; };
 		110D8F120D9B3BA88E354204 /* ReaderLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6EBAB159091FEDADDBBD750E /* ReaderLayout.swift */; };
 		14E1750F9ACC83F17FE0C91A /* NotoRashiHebrew.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 334D54639E91C817DDB9B444 /* NotoRashiHebrew.ttf */; };
-		1642E555AD63BBB11DE47943 /* SefariaClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FB355B984E1D4C4134D38DC /* SefariaClient.swift */; };
 		16A04E84FAA6BD43F5003AAD /* NotoSerifHebrew.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 2B3104933999F4B8B0C26E60 /* NotoSerifHebrew.ttf */; };
 		198B5F8C6FB168E679C90077 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EE577E5E4D8FE9DB65A8FFE /* RootView.swift */; };
 		19F82566A4870B6EAFD18A9E /* OFL-Cardo.txt in Resources */ = {isa = PBXBuildFile; fileRef = 2243D1D4C5622451616E3F73 /* OFL-Cardo.txt */; };
@@ -156,7 +155,6 @@
 		6C094FF4F55ADC39BA365D1E /* deuteronomy.chumash */ = {isa = PBXFileReference; path = deuteronomy.chumash; sourceTree = "<group>"; };
 		6CDAB83C24BCC3A11C5D8045 /* ari-texts.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "ari-texts.json"; sourceTree = "<group>"; };
 		6EBAB159091FEDADDBBD750E /* ReaderLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderLayout.swift; sourceTree = "<group>"; };
-		6FB355B984E1D4C4134D38DC /* SefariaClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SefariaClient.swift; sourceTree = "<group>"; };
 		702F0257D60A31E0A6F2BB4C /* OFL-FrankRuhlLibre.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-FrankRuhlLibre.txt"; sourceTree = "<group>"; };
 		72A84A3648F42728959F7843 /* chumash-index.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "chumash-index.json"; sourceTree = "<group>"; };
 		751C1EBD13087D560F2DEF02 /* LocationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocationService.swift; sourceTree = "<group>"; };
@@ -394,7 +392,6 @@
 				643D3788772BE6B638E1F75D /* JewishClock.swift */,
 				751C1EBD13087D560F2DEF02 /* LocationService.swift */,
 				D6955BF2456D706DE29D3EDA /* ParshaCalendar.swift */,
-				6FB355B984E1D4C4134D38DC /* SefariaClient.swift */,
 				489DFDE1AA2E7E7550FB6930 /* SiddurLibrary.swift */,
 				F14851FEC143A13B5DABDD41 /* TextRepository.swift */,
 			);
@@ -669,7 +666,6 @@
 				198B5F8C6FB168E679C90077 /* RootView.swift in Sources */,
 				900DAA34AB8C4E51BCF44125 /* Route.swift in Sources */,
 				F49C56D5A8376F41395A78FE /* SectionListView.swift in Sources */,
-				1642E555AD63BBB11DE47943 /* SefariaClient.swift in Sources */,
 				4FD991A046D8129C76B3B2A0 /* ServiceSlot.swift in Sources */,
 				46746C0DBA2F2AEB736F7288 /* SettingsView.swift in Sources */,
 				5445BD74BD94561FA01ECE45 /* ShnayimMikra.swift in Sources */,

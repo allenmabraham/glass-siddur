@@ -1,9 +1,7 @@
 import Foundation
 
-/// Every prayer of every siddur ships inside the app (Resources/Texts/<nusach>-texts.json,
-/// produced by Tools/fetch-texts.js), so the siddur is fully usable with no
-/// connection from the moment it is installed. Sefaria is only consulted for a
-/// ref that is somehow missing from the bundle.
+/// The available prayer texts ship inside the app (Resources/Texts/<nusach>-texts.json,
+/// produced by Tools/fetch-texts.js), so reading does not need a connection.
 enum BundledTexts {
     nonisolated(unsafe) private static var cache: [Nusach: [String: PrayerLeafText]] = [:]
     private static let lock = NSLock()
@@ -17,8 +15,6 @@ enum BundledTexts {
         guard let nusach = nusach(for: ref) else { return nil }
         return texts(for: nusach)[ref]
     }
-
-    static func contains(_ ref: String) -> Bool { leaf(for: ref) != nil }
 
     static func count(for nusach: Nusach) -> Int { texts(for: nusach).count }
 

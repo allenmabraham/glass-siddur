@@ -23,7 +23,7 @@ function flatten(text) {
   return [""];
 }
 
-// Mirrors SefariaClient.makeLeafText.
+// Builds the PrayerLeafText JSON consumed by the offline reader.
 function makeLeaf(payload, requestedRef) {
   const he = payload.versions.find((v) => v.language === "he");
   const en = payload.versions.find((v) => v.language === "en");

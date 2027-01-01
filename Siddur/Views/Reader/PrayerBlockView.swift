@@ -7,7 +7,6 @@ struct PrayerBlockView: View {
     let block: PrayerBlock
     let nusach: Nusach
     @Binding var selection: String?
-    let retry: () -> Void
     @Environment(ReadingSettings.self) private var settings
     @Environment(DeviceContext.self) private var device
     @Environment(\.readerSpread) private var spread
@@ -36,7 +35,10 @@ struct PrayerBlockView: View {
             case .loading:
                 placeholder
             case .failed(let message):
-                failure(message)
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             case .loaded(let text):
                 if text.paragraphs.isEmpty {
                     Text("No text available for this prayer.")
@@ -108,17 +110,5 @@ struct PrayerBlockView: View {
         }
         .redacted(reason: .placeholder)
         .accessibilityLabel("Loading")
-    }
-
-    private func failure(_ message: String) -> some View {
-        VStack(spacing: 10) {
-            Text(message)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-            Button("Try again", systemImage: "arrow.clockwise", action: retry)
-                .buttonStyle(.glass)
-        }
-        .frame(maxWidth: .infinity)
     }
 }

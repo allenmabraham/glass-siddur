@@ -39,6 +39,16 @@ struct SiddurTests {
         #expect(totalTexts >= 800)
     }
 
+    @Test("Reader serves the bundle and reports missing text without a remote fallback")
+    func offlineTextLookup() async throws {
+        let ref = "Siddur Ashkenaz, Weekday, Shacharit, Preparatory Prayers, Tefillin"
+        let prayer = try await TextRepository.shared.text(for: ref)
+        #expect(!prayer.paragraphs.isEmpty)
+        await #expect(throws: TextRepository.MissingText.self) {
+            _ = try await TextRepository.shared.text(for: "Siddur Ashkenaz, Missing fixture")
+        }
+    }
+
     @Test("The reader marks the start of a gap without hiding subsequent translations")
     func translationGaps() throws {
         let prefix = "Siddur Ashkenaz, Weekday, Shacharit, Preparatory Prayers"
@@ -476,4 +486,97 @@ struct QARegressionTests {
         ReadingSettings(defaults: defaults).theme = .sepia
         #expect(ReadingSettings(defaults: defaults).theme == .sepia)
     }
+}
+
+@Suite("Location consent")
+@MainActor
+struct LocationConsentTests {
+    @Test("Opting out does not initialize location even if iOS permission already exists")
+    func defaultOffWithExistingPermission() {
+        var creations = 0
+        let manager = TestLocationManager(authorization: .authorizedWhenInUse)
+        let location = LocationService {
+            creations += 1
+            return manager
+        }
+
+        location.setEnabled(false)
+        #expect(creations == 0)
+        #expect(manager.delegate == nil)
+        #expect(manager.locationRequests == 0)
+        #expect(location.coordinate == nil)
+    }
+
+    @Test("First opt-in requests approximate location only after permission is granted")
+    func consentBeforeLocation() {
+        let manager = TestLocationManager(authorization: .notDetermined)
+        let location = LocationService { manager }
+
+        location.setEnabled(true)
+        location.setEnabled(true)
+        #expect(manager.desiredAccuracy == kCLLocationAccuracyReduced)
+        #expect(manager.authorizationRequests == 1)
+        #expect(manager.locationRequests == 0)
+
+        location.authorizationChanged(.denied, from: manager)
+        #expect(manager.locationRequests == 0)
+        #expect(location.coordinate == nil)
+
+        location.authorizationChanged(.authorizedWhenInUse, from: manager)
+        location.authorizationChanged(.authorizedWhenInUse, from: manager)
+        #expect(manager.locationRequests == 1)
+        location.receivedLocation(.init(latitude: 40, longitude: -74), from: manager)
+        #expect(location.coordinate?.latitude == 40)
+
+        location.authorizationChanged(.denied, from: manager)
+        #expect(location.coordinate == nil)
+    }
+
+    @Test("Turning location off clears the position and ignores callbacks from the old session")
+    func optOutAndReenable() {
+        let oldManager = TestLocationManager(authorization: .authorizedWhenInUse)
+        let newManager = TestLocationManager(authorization: .authorizedWhenInUse)
+        var managers = [oldManager, newManager]
+        let location = LocationService { managers.removeFirst() }
+
+        location.setEnabled(true)
+        #expect(oldManager.authorizationRequests == 0)
+        #expect(oldManager.locationRequests == 1)
+        location.receivedLocation(.init(latitude: 40, longitude: -74), from: oldManager)
+        #expect(location.coordinate != nil)
+
+        location.setEnabled(false)
+        #expect(oldManager.delegate == nil)
+        #expect(location.coordinate == nil)
+        #expect(!location.isAuthorized)
+        location.receivedLocation(.init(latitude: 40, longitude: -74), from: oldManager)
+        location.authorizationChanged(.authorizedAlways, from: oldManager)
+        #expect(location.coordinate == nil)
+        #expect(oldManager.locationRequests == 1)
+
+        location.setEnabled(true)
+        location.receivedLocation(.init(latitude: 40, longitude: -74), from: oldManager)
+        location.authorizationChanged(.denied, from: oldManager)
+        #expect(location.isAuthorized)
+        #expect(location.coordinate == nil)
+        #expect(newManager.locationRequests == 1)
+        location.receivedLocation(.init(latitude: 41, longitude: -74), from: newManager)
+        #expect(location.coordinate?.latitude == 41)
+    }
+}
+
+@MainActor
+private final class TestLocationManager: LocationManaging {
+    weak var delegate: (any CLLocationManagerDelegate)?
+    var desiredAccuracy: CLLocationAccuracy = kCLLocationAccuracyBest
+    let authorizationStatus: CLAuthorizationStatus
+    private(set) var authorizationRequests = 0
+    private(set) var locationRequests = 0
+
+    init(authorization: CLAuthorizationStatus) {
+        authorizationStatus = authorization
+    }
+
+    func requestWhenInUseAuthorization() { authorizationRequests += 1 }
+    func requestLocation() { locationRequests += 1 }
 }

@@ -1,6 +1,6 @@
 # Siddur
 
-A native iOS 26 & iOS 27 siddur with Liquid Glass UI. Hebrew on the right, English on the left, every paragraph paired with its translation. Text comes from [Sefaria](https://www.sefaria.org).
+A native iOS 26 & iOS 27 siddur with Liquid Glass UI. Hebrew on the right, English on the left where a translation is available. Text comes from [Sefaria](https://www.sefaria.org).
 
 ## Features
 
@@ -11,7 +11,7 @@ A native iOS 26 & iOS 27 siddur with Liquid Glass UI. Hebrew on the right, Engli
 - **Typography**: pinch to zoom or use the slider; Hebrew faces Ezra SIL (default, a printed-Tanakh face that places every nikud and ta'amim mark), Noto Serif, Cardo, Frank Ruhl, David, SF Hebrew, Arial Hebrew, Times, chosen in Settings → Reading → Hebrew typeface or the reader's text sheet. Frank Ruhl and David have no cantillation glyphs and are grouped apart; English faces New York (default), San Francisco, Charter, Georgia, Palatino, Iowan, Baskerville, Hoefler, Avenir, Times. Line spacing, side-by-side or stacked bilingual layout, vowels and cantillation toggles, light/sepia/dark.
 - **Traditional page**: bold opening words, small gray rubrics for instructions, Hebrew headings between hairlines with spaced small-cap English beneath, as in a printed Orthodox siddur.
 - **Today**: Hebrew date, Shabbat / Rosh Chodesh awareness, and the service for the current time (optional location for real sunrise and sunset).
-- **Fully offline from install**: every prayer of every nusach (844 prayers, about 10 MB of JSON) ships inside the app. No download, no connection needed, ever. Sefaria is only contacted if a ref is somehow missing from the bundle.
+- **Offline reading from install**: 844 indexed prayer entries (about 10 MB of JSON), with the available texts included in the app. Reading does not make network requests.
 - Bookmarks, continue reading, search by English or Hebrew title.
 - **Shnayim Mikra and Chumash**: the whole Torah offline, with this week's parsha, aliyah progress and four reading structures. See [Chumash](#chumash).
 
@@ -141,7 +141,7 @@ Siddur/
   App/         SiddurApp, RootView (tabs: Today, Chumash, Library, Saved, Search)
   Models/      Nusach, SiddurNode (TOC), PrayerText, ServiceSlot,
                Chumash (books, parshiyot, aliyot), ShnayimMikra (reading order for each structure)
-  Services/    SefariaClient (v3 texts API), TextRepository (memory+disk cache),
+  Services/    TextRepository (offline prayer reader), BundledTexts (cached corpus),
                SiddurLibrary (bundled TOCs), JewishClock (Hebrew date, sunrise/sunset), LocationService,
                ChumashLibrary (bundled Torah, decoded on demand), ParshaCalendar (weekly parsha, Diaspora/Israel)
   Settings/    ReadingSettings, FontCatalog, UserLibrary (bookmarks), ChumashSettings (structure, Rashi, progress)
@@ -161,9 +161,9 @@ node Tools/fetch-texts.js            # all four nusachim
 node Tools/fetch-texts.js ashkenaz   # one of them
 ```
 
-The script pulls `https://www.sefaria.org/api/v3/texts/{ref}?version=hebrew&version=english` for every leaf and writes the same shape the app decodes. Re-run it to pick up corrections from Sefaria. At runtime `BundledTexts` serves the bundle first; `TextRepository` falls back to a disk cache and then to the API only for refs the bundle lacks. Launching a Debug build with `SIDDUR_OFFLINE=1` simulates no connectivity.
+The script pulls `https://www.sefaria.org/api/v3/texts/{ref}?version=hebrew&version=english` for every leaf and writes the same shape the app decodes. At runtime `BundledTexts` only serves the installed bundle; missing text never triggers a network request.
 
-Coverage note: Sefaria's English is incomplete. Of the 844 prayers, 435 have Hebrew only (195 in Ashkenaz, 118 in Sefard, 81 in Edot HaMizrach, all 47 in Ari); those read as Hebrew regardless of the language setting.
+Coverage note: Five of the 844 entries have no text. Availability of English varies by prayer, and Ari is displayed in Hebrew only.
 
 The Chumash bundle (`Resources/Chumash`) is produced by:
 
@@ -176,3 +176,7 @@ npm run parsha-fixtures              # regenerates SiddurTests/Fixtures/parsha-s
 It fetches each book's Mikra, Onkelos, Rashi and English from Sefaria, takes aliyot and maftir from `@hebcal/leyning`, and writes `chumash-index.json` plus one raw-DEFLATE `<book>.chumash` per book. The exact Sefaria versions and their licenses are recorded in the index. Mikra: Miqra according to the Masorah (CC-BY-SA). Onkelos, Rashi and English: Metsudah Publications, 2009 (Onkelos CC-BY-NC, the rest CC-BY).
 
 Hebrew: The Metsudah Siddur (1981). English: translation based on the Metsudah linear siddur by Avrohom Davis. Chabad text: Wikisource (Hebrew only). Fonts: Ezra SIL, Cardo, Noto Serif Hebrew, Noto Rashi Hebrew, Frank Ruhl Libre, David Libre under the SIL Open Font License (see `Resources/Fonts/OFL-*.txt`). Ezra SIL is bundled unmodified, as its Reserved Font Names require.
+
+## Support
+
+For app help or to report a problem, [open a GitHub issue](https://github.com/allenmabraham/glass-siddur/issues) or email [allen@rowshr.com](mailto:allen@rowshr.com). For privacy questions, see the [privacy policy](docs/privacy-policy.md).

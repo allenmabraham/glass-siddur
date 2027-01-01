@@ -173,7 +173,7 @@ struct ReaderView: View {
                     noEnglishNotice
                 }
                 ForEach(blocks) { block in
-                    PrayerBlockView(block: block, nusach: nusach, selection: $selectedParagraph) { Task { await load(block: block) } }
+                    PrayerBlockView(block: block, nusach: nusach, selection: $selectedParagraph)
                         .id(block.id)
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(ReaderLayout.space)) } action: { frame in
                             layout.record(block.id, frame: frame)
@@ -411,17 +411,6 @@ struct ReaderView: View {
                 guard blocks.indices.contains(index) else { continue }
                 withAnimation(.easeOut(duration: 0.2)) { blocks[index].state = state }
             }
-        }
-    }
-
-    private func load(block: PrayerBlock) async {
-        guard let index = blocks.firstIndex(where: { $0.id == block.id }) else { return }
-        blocks[index].state = .loading
-        do {
-            let text = try await TextRepository.shared.text(for: block.node.ref)
-            blocks[index].state = .loaded(text)
-        } catch {
-            blocks[index].state = .failed(error.localizedDescription)
         }
     }
 }

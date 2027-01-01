@@ -25,7 +25,7 @@
 	<key>NSLocationDefaultAccuracyReduced</key>
 	<true/>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Siddur uses your approximate location on this device to calculate sunrise and sunset and suggest a service. Your location is not saved or sent anywhere.</string>
+	<string>Siddur uses your location on this device to estimate sunrise and sunset and suggest a service. Approximate location is enough. Siddur does not save or send your location.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>FrankRuhlLibre.ttf</string>

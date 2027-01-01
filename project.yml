@@ -28,7 +28,7 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSLocationDefaultAccuracyReduced: true
-        NSLocationWhenInUseUsageDescription: Siddur uses your approximate location on this device to calculate sunrise and sunset and suggest a service. Your location is not saved or sent anywhere.
+        NSLocationWhenInUseUsageDescription: Siddur uses your location on this device to estimate sunrise and sunset and suggest a service. Approximate location is enough. Siddur does not save or send your location.
         ITSAppUsesNonExemptEncryption: false
         UIAppFonts:
           - FrankRuhlLibre.ttf
